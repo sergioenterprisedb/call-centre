@@ -488,7 +488,9 @@ html[dir=rtl] nav button,html[dir=rtl] .kpi{text-align:right}
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], NS="http://www.w3.org/2000/svg";
 const ESC=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const KINDS={transfer:"Transfer",supplier:"Supplier payment",payroll:"Payroll",collection:"Collection",direct_debit:"Direct debit"};
+// payment type names, translated when read (also where they sit inside a longer text, e.g. "Customer · Transfer")
+const KINDS=new Proxy({transfer:"Transfer",supplier:"Supplier payment",payroll:"Payroll",collection:"Collection",direct_debit:"Direct debit"},
+  {get:(o,k)=>typeof o[k]==="string"?UI.t(o[k]):o[k]});
 const STATUSES=["pending","executed","failed","returned","rejected"];
 const ACTIONS=["none","retry_payment","recall_payment","refund_fee","refund_payment","revoke_mandate","refund_and_revoke_mandate","escalate"];
 let LANGS={names:{en:"English"},by_country:{},multilingual_countries:[],embed:{}};

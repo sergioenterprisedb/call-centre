@@ -18,6 +18,12 @@ RAG flow next to it.
 It uses: Compose, one PGD node image, a stdlib Python backend that drives the node containers through the Docker socket, and a
 single-page UI.
 
+![Cluster tab: Spain with three bank sites on the map, availability and the site cards, in Spanish](docs/screenshot-cluster.png)
+
+![Call centre tab: customer issues in Spanish, ready for an AI suggestion that an agent approves](docs/screenshot-call-centre.png)
+
+*The Spain cluster with the data and menus in Spanish. The map, the sites and the issues come from the running app.*
+
 ## Run it
 
 ```bash
