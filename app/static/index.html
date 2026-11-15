@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payments call centre · EDB Postgres Distributed</title>
+<style>
+:root{
+  --coal:#28495A; --deep:#1E3D4A; --abyss:#0D1E25; --slate:#567F8D; --mist:#A8C2CA; --frost:#E8F2F5;
+  --gold:#E7C568; --green:#05825F; --coral:#E96F4C; --orange:#F89E5D;
+  --bg:#F4F8F9; --card:#fff; --ink:#16313D; --line:#DCE7EB; --ai:#6a4bd6;
+  --sea:#EAF3F7; --land:#fff; --neigh:#E3EBEE;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{background:var(--abyss);color:#fff;display:flex;align-items:center;gap:18px;padding:12px 24px;border-bottom:3px solid var(--gold);flex-wrap:wrap}
+header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
+header h1 small{display:block;font-weight:400;font-size:12px;color:var(--mist);letter-spacing:.3px}
+header .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 12px;font-size:12px;font-weight:600;background:rgba(255,255,255,.1)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--green);display:inline-block}
+.dot.bad{background:var(--coral)}
+select,button,input,textarea{font:inherit}
+header select{background:var(--deep);color:#fff;border:1px solid var(--slate);border-radius:6px;padding:5px 8px}
+nav{background:#fff;border-bottom:1px solid var(--line);padding:0 24px;display:flex;gap:4px;overflow-x:auto}
+nav button{background:none;color:var(--slate);border-radius:0;padding:12px 18px;border-bottom:3px solid transparent;font-size:14px;white-space:nowrap}
+nav button:hover:not(:disabled){background:none;color:var(--coal)}
+nav button.on{color:var(--coal);border-bottom-color:var(--gold)}
+main{display:grid;grid-template-columns:minmax(380px,34%) 1fr;gap:18px;padding:18px 24px}
+main.one{grid-template-columns:1fr}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.card h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--slate)}
+.card h2 .via{text-transform:none;letter-spacing:0;font-weight:400;margin-left:8px}
+#mapcard{padding:0;overflow:hidden;position:sticky;top:12px;align-self:start}
+#mapcard svg{display:block;width:100%;height:auto;background:var(--sea)}
+#mapcard.max{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:50;border-radius:0;display:flex;flex-direction:column;background:#fff;overflow-y:auto}
+#mapcard.max svg{flex:none;width:100%;max-height:calc(100vh - 110px)}
+#mapcard.max .maphead{position:sticky;top:0;z-index:2}
+.maphead{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);background:#fff}
+.maphead button{white-space:nowrap}
+.maphead b{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--slate)}
+.sync{white-space:nowrap;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:#EAF5F0;color:var(--green)}
+.sync.off{background:#FBF3E1;color:#9a6a00}
+.land{fill:var(--land);stroke:var(--slate);stroke-width:1.2;transition:fill .5s}
+.neigh{fill:var(--neigh);stroke:#fff;stroke-width:.8}
+.land.down{fill:#FBE3DC} .land.warn{fill:#FDF0DA} .land.up{fill:#fff}
+.grat{stroke:#d5e4ea;stroke-width:.5;stroke-dasharray:2 4;fill:none}
+.link{fill:none;stroke-width:2.5;stroke-linecap:round}
+.link.up{stroke:var(--coal);stroke-opacity:.35}
+.flow{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:2 16}
+.flow.a{stroke:var(--green);animation:fa 1.1s linear infinite}
+.flow.b{stroke:#2a8fb0;animation:fb 1.1s linear infinite}
+@keyframes fa{to{stroke-dashoffset:-18}} @keyframes fb{to{stroke-dashoffset:18}}
+.link.down{stroke:var(--coral);stroke-dasharray:6 6;stroke-opacity:.8}
+.appline{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-dasharray:5 5;animation:fa .7s linear infinite}
+.pin .halo{fill:var(--green);opacity:.18;animation:pulse 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{0%{transform:scale(.6);opacity:.35}100%{transform:scale(1.6);opacity:0}}
+.pin.down .halo{fill:var(--coral);animation:none;opacity:.2}
+.pin.warn .halo{fill:var(--orange)}
+.pin circle.core{fill:var(--coal);stroke:#fff;stroke-width:3}
+.pin.down circle.core{fill:var(--coral)} .pin.warn circle.core{fill:var(--orange)}
+.pin.spare circle.core{fill:#fff;stroke:var(--slate);stroke-dasharray:3 3;stroke-width:2}
+.pin text{font-family:sans-serif;text-anchor:middle}
+.pin .city{font-size:12px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:3px}
+.pin .nn{font-size:10px;fill:var(--slate);paint-order:stroke;stroke:#fff;stroke-width:3px}
+.pin .ver{font-size:10px;font-weight:700;fill:#fff}
+.pin .cross{stroke:#fff;stroke-width:3.2;stroke-linecap:round}
+.pin.spare .cross{stroke:var(--mist)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--slate)}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
+.legend .gold{border-color:var(--gold);border-top-style:dashed}
+.legend .grn{border-color:var(--green)} .legend .red{border-color:var(--coral);border-top-style:dashed}
+.right{display:flex;flex-direction:column;gap:18px;min-width:0}
+.sites{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.site{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;border-top:4px solid var(--coal)}
+.site.down{border-top-color:var(--coral);background:#FFF8F6}
+.site.warn{border-top-color:var(--orange)}
+.site h3{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.site .hosp{color:var(--slate);font-size:12px;margin:2px 0 8px}
+.badge{font-size:11px;font-weight:700;border-radius:99px;padding:2px 9px;background:#EAF5F0;color:var(--green);white-space:nowrap}
+.badge.down{background:#FBEEEA;color:var(--coral)} .badge.warn,.badge.starting{background:#FBF3E1;color:#9a6a00} .badge.spare{background:var(--frost);color:var(--slate)}
+.badge.ai{background:#EFEAFD;color:var(--ai)}
+.site .facts{font-size:12.5px;color:var(--slate);margin-bottom:10px}
+.site .facts div{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--frost)}
+.site .facts b{color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:7px;padding:7px 14px;font-weight:600;cursor:pointer;background:var(--coal);color:#fff}
+button:hover:not(:disabled){background:var(--deep)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.danger{background:var(--coral)} button.danger:hover:not(:disabled){background:#c9553a}
+button.go{background:var(--green)} button.go:hover:not(:disabled){background:#046a4d}
+button.ghost{background:var(--frost);color:var(--coal)} button.ghost:hover:not(:disabled){background:#d6e7ec}
+button.ai{background:var(--ai)} button.ai:hover:not(:disabled){background:#563bb0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:1250px){.two,.three{grid-template-columns:1fr}}
+.card p.hint,.hint{margin:0 0 10px;color:var(--slate);font-size:12.5px}
+.steps{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.step{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--frost);color:var(--slate)}
+.step.run{background:var(--gold);color:var(--abyss)} .step.ok{background:#EAF5F0;color:var(--green)}
+.log{background:var(--abyss);color:#bfe3d4;font:11px/1.45 ui-monospace,Menlo,monospace;border-radius:8px;padding:10px;height:150px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin-top:10px}
+.opmsg{font-size:12.5px;margin-top:8px;color:var(--coal);font-weight:600}
+.opmsg.fail{color:var(--coral)}
+.hb{display:flex;gap:2px;align-items:flex-end;height:34px;margin:8px 0}
+.hb span{flex:1;min-width:3px;border-radius:2px;background:var(--green);height:100%}
+.hb span.f{background:var(--coral)}
+.kpis{display:flex;gap:26px;flex-wrap:wrap}
+.kpi b{display:block;font-size:24px;color:var(--coal);line-height:1.1}
+.kpi span{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--slate)}
+.kpi small{display:block;color:var(--slate);font-size:12px;margin-top:4px}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.tools input,.tools select,.row select{border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff}
+.tools input{min-width:220px}
+.tab{background:var(--frost);color:var(--coal)} .tab.on{background:var(--coal);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--slate);border-bottom:2px solid var(--coal);padding:6px 8px;position:sticky;top:0;background:#fff}
+th.n,td.n{text-align:right}
+td{padding:6px 8px;border-bottom:1px solid var(--frost);vertical-align:top}
+td.nw{white-space:nowrap}
+td.q{white-space:normal;font:12px ui-monospace,Menlo,monospace;max-width:380px;word-break:break-word}
+td.hl{font-weight:700;color:var(--coal);background:var(--frost)}
+tr:hover td{background:var(--frost)}
+tr.click{cursor:pointer}
+.tw{max-height:calc(100vh - 290px);min-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tw.auto{max-height:none;min-height:0}
+.chip{display:inline-block;text-align:center;border-radius:4px;padding:1px 7px;font-size:11px;font-weight:700;background:var(--frost);color:var(--coal)}
+.chip.dis{background:#EAF5F0;color:var(--green)} .chip.bad{background:#FBEEEA;color:var(--coral)} .chip.warn{background:#FBF3E1;color:#9a6a00}
+.via{font-size:11px;color:var(--slate)}
+dialog{border:0;border-radius:12px;padding:0;width:min(560px,94vw);box-shadow:0 20px 60px rgba(13,30,37,.35)}
+dialog::backdrop{background:rgba(13,30,37,.5)}
+dialog form{padding:20px}
+dialog h3{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--slate);margin:10px 0 3px}
+input,select,textarea{color:var(--ink)}
+dialog input,dialog select{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.fin{border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff}
+textarea.fin{width:100%;min-height:90px;resize:vertical}
+#repl{margin-top:14px}
+#repl .r{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--frost);font-size:13px}
+
+.chatlog{display:flex;flex-direction:column;gap:10px;min-height:260px;max-height:55vh;overflow-y:auto;padding:4px 2px 10px}
+.msg{max-width:78%;padding:9px 13px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--coal);color:#fff;border-bottom-right-radius:3px}
+.msg.bot{align-self:flex-start;background:var(--frost);border-bottom-left-radius:3px}
+.msg.bot small{display:block;margin-top:5px;color:var(--slate);font-size:11px}
+.msg.err{background:#FBE3DC;color:#8a2c14}
+.thread{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.im{max-width:84%;padding:9px 13px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.im.customer{align-self:flex-start;background:var(--frost);border-bottom-left-radius:3px}
+.im.agent{align-self:flex-end;background:var(--coal);color:#fff;border-bottom-right-radius:3px}
+.im.system{align-self:center;max-width:100%;font-size:12px;color:var(--slate);background:#fff;border:1px dashed var(--line)}
+.aibox{border:1px solid var(--ai);border-top:4px solid var(--ai);border-radius:10px;padding:12px;margin-top:12px;background:#fbfaff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.chat-in{display:flex;gap:8px;margin-top:8px} .chat-in input{flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
+.aistep{margin:0 0 16px} .aistep h3{margin:0 0 2px;font-size:15px} .aistep .where{color:var(--slate);font-size:12px;margin-bottom:4px}
+.aistep pre{margin:6px 0 0;background:var(--abyss);color:#dbe9ee;padding:12px 14px;border-radius:8px;overflow-x:auto;font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.aistep .cp{float:right;margin-top:4px;padding:3px 10px;font-size:12px}
+.con{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:18px}
+@media(max-width:1000px){.con{grid-template-columns:1fr}}
+.cat{max-height:calc(100vh - 230px);overflow:auto}
+.cat h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--coal)}
+.cat h4:first-child{margin-top:0}
+.cmd{display:block;width:100%;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-weight:500}
+.cmd:hover:not(:disabled){background:var(--frost)}
+.cmd b{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}
+.cmd small{display:block;color:var(--slate);font-size:11.5px;margin-top:1px}
+.tag{font-size:10px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--frost);color:var(--slate);white-space:nowrap}
+.tag.w{background:#FBF3E1;color:#9a6a00}
+#sqlbox{width:100%;min-height:120px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.45 ui-monospace,Menlo,monospace;background:#fbfdfe;color:var(--ink)}
+#out{margin-top:12px}
+pre.term{background:var(--abyss);color:#d6efe5;border-radius:8px;padding:12px;font:12px/1.45 ui-monospace,Menlo,monospace;overflow:auto;max-height:calc(100vh - 430px);min-height:80px;margin:0}
+pre.term.err{color:#ffd2c6}
+#out .meta{font-size:12px;color:var(--slate);margin-bottom:6px}
+#out .tw{max-height:calc(100vh - 460px);margin-bottom:10px}
+#out td{font:12px ui-monospace,Menlo,monospace}
+#popup{width:min(440px,94vw)} #popup h3{margin:0 0 8px}
+#langdlg{width:min(480px,94vw)}
+/* Arabic and Darija text is right-to-left: let each paragraph pick its own direction */
+.im,.msg,td,textarea.fin,input.fin,.im b,.site h3{unicode-bidi:plaintext}
+#langPill{cursor:pointer}
+/* a right-to-left interface (Arabic, Darija) keeps code, SQL and logs left-to-right */
+pre,code,.log,.mono,#sqlbox,td.q,.aistep pre{direction:ltr;text-align:left;unicode-bidi:isolate}
+html[dir=rtl] th,html[dir=rtl] th.n{text-align:right}
+html[dir=rtl] nav button,html[dir=rtl] .kpi{text-align:right}
+
+/* monitoring, security, patching */
+.rank td.q{max-width:320px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+@media(max-width:1000px){.cmp{grid-template-columns:1fr}}
+.cmp .side{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff}
+.cmp .side.good{border-top:4px solid var(--green)} .cmp .side.bad{border-top:4px solid var(--coral)}
+.cmp h4{margin:0 0 6px;font-size:13px}
+.big{font-size:30px;font-weight:700;line-height:1.1;color:var(--coal)}
+.big.red{color:var(--coral)} .big.grn{color:var(--green)}
+.mono{font:12px/1.5 ui-monospace,Menlo,monospace;word-break:break-all;background:var(--frost);border-radius:6px;padding:6px 8px;margin-top:6px}
+.vers{display:flex;flex-wrap:wrap;gap:6px}
+.ver{border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12.5px;background:#fff}
+.ver small{display:block;font-size:10.5px;color:var(--slate)}
+.ver.run{border-color:var(--green);background:#EAF5F0} .ver.inst{border-color:var(--gold);background:#FBF3E1} .ver.latest small{color:var(--coal);font-weight:700}
+.leader{color:var(--green);font-weight:700;font-size:11px}
+
+/* overlay */
+#boot{position:fixed;inset:0;background:rgba(13,30,37,.94);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:60;gap:14px;text-align:center;padding:24px;overflow:auto}
+#boot .sp{width:42px;height:42px;border:4px solid var(--slate);border-top-color:var(--gold);border-radius:50%;animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+#pick h2{font-size:26px;margin:0 0 4px} #pick p{color:var(--mist);margin:0 0 20px}
+.countries{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;max-width:920px;margin:0 auto}
+.country{background:var(--deep);color:#fff;border:1px solid var(--slate);border-radius:12px;padding:16px;text-align:left}
+.country:hover:not(:disabled){background:var(--coal);border-color:var(--gold)}
+.country.multi{border-color:var(--gold)}
+.mclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:46vh;overflow-y:auto}
+.mc{position:relative;background:var(--frost);color:var(--coal);border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:left;font-size:13px}
+.mc small{display:block;color:var(--slate);font-size:11px}
+.mc.on{background:var(--coal);color:#fff;border-color:var(--coal)} .mc.on small{color:var(--mist)}
+.mc.on::after{content:attr(data-n);position:absolute;top:6px;right:8px;font-weight:700;color:var(--gold)}
+.mc:disabled{opacity:.4}
+#multidlg{width:min(720px,94vw)}
+.chip.spare{background:var(--frost);color:var(--slate)}
+.country .fl{font-size:34px;line-height:1} .country b{display:block;font-size:17px;margin:6px 0 2px}
+.country small{color:var(--mist);font-weight:400;font-size:12px}
+#prog .steps{justify-content:center}
+#prog .log{width:min(780px,92vw);height:190px;text-align:left}
+</style>
+</head>
+<body>
+<div id="boot">
+  <div id="pick" style="display:none">
+    <h2>Choose where to deploy the bank network</h2>
+    <p>Pick one country (or the European Union), or a multi-country network with one site in each of 3 to 5 countries. Three EDB Postgres Distributed nodes, one per bank site, encrypted with TDE.</p>
+    <div class="countries" id="countries"></div>
+  </div>
+  <div id="prog" style="display:none">
+    <div class="sp" style="margin:0 auto 14px"></div>
+    <div style="font-size:20px;font-weight:700" id="progTitle">Forming the PGD cluster…</div>
+    <div id="bootmsg" style="color:var(--mist);margin:6px 0"></div>
+    <div class="steps" id="progSteps"></div>
+    <div class="log" id="progLog" style="margin:10px auto 0"></div>
+    <div class="row" style="justify-content:center;margin-top:14px;display:none" id="progFail"><button class="danger" id="btnStartOver">Start over</button></div>
+  </div>
+</div>
+
+<header>
+  <h1 id="title">Payments call centre<small id="subtitle">on EDB Postgres Distributed</small></h1>
+  <span class="sp"></span>
+  <label style="margin:0;color:var(--mist)">The application is running at</label>
+  <select id="clientNode"></select>
+  <span class="pill" id="avail"><span class="dot"></span><span>App availability 100%</span></span>
+  <span class="pill" id="langPill" style="display:none" title="Language of the data and the AI. To change it, change the country: the cluster is created again."></span>
+  <button class="ghost" id="btnCountry" style="padding:4px 12px;font-size:12px">Change country</button>
+</header>
+
+<nav id="nav">
+  <button data-tab="cluster" class="on">Cluster</button><button data-tab="payments">Payments &amp; collections</button>
+  <button data-tab="issues">Call centre</button><button data-tab="kb">Resolution table</button>
+  <button data-tab="monitor">Monitoring</button><button data-tab="security">Security (TDE)</button>
+  <button data-tab="patching">Patching</button><button data-tab="sql">SQL &amp; PGD commands</button>
+  <button data-tab="chat">Chatbot</button><button data-tab="aidb">AIDB commands</button>
+</nav>
+
+<main id="tab-cluster">
+  <section class="card" id="mapcard">
+    <div class="maphead"><b id="mapTitle">Bank sites &amp; replication</b><span style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">in sync</span><button class="ghost" id="mapMax" aria-pressed="false" title="Maximize the map (Esc to close)" style="padding:3px 10px;font-size:12px">Maximize ⤢</button></span></div>
+    <svg id="map" viewBox="0 0 560 700" role="img" aria-label="Map of the bank sites"></svg>
+    <div class="legend">
+      <span><i class="grn"></i>bidirectional replication</span>
+      <span><i class="red"></i>link down</span>
+      <span><i class="gold"></i>application connection</span>
+    </div>
+  </section>
+
+  <div class="right">
+    <section class="card">
+      <h2>Application availability</h2>
+      <div class="kpis">
+        <div class="kpi"><b id="kAvail">100%</b><span>writes served</span></div>
+        <div class="kpi"><b id="kServing">–</b><span>serving node now</span></div>
+        <div class="kpi"><b id="kSwitch">0</b><span>site failovers</span></div>
+        <div class="kpi"><b id="kFail">0</b><span>failed requests</span></div>
+      </div>
+      <div class="hb" id="hb" title="last 60 requests: green served, red failed"></div>
+      <div class="via">One write per second through the same failover path as the payments app. Stop a node and watch it keep going.</div>
+    </section>
+
+    <section class="card">
+      <h2>Bank sites <span class="via">each site is one PGD node, encrypted at rest</span></h2>
+      <div class="sites" id="sites"></div>
+    </section>
+
+    <section class="card">
+      <h2>Add or remove a site</h2>
+      <p class="hint">Grow the network to 4 and then 5 sites (a real physical join that streams a live, TDE-protected copy of the data), or remove the newest one again.</p>
+      <div class="row"><button id="btnAdd" class="go">Add node</button><button id="btnRemove" class="ghost">Remove node</button></div>
+    </section>
+
+    <section class="card opcard" style="display:none" data-p="c"></section>
+  </div>
+</main>
+
+<main id="tab-payments" class="one" style="display:none">
+  <section class="card">
+    <h2>Payments &amp; collections</h2>
+    <div class="kpis" id="kinds" style="margin-bottom:14px"></div>
+    <div class="tools" id="tabs"></div>
+    <div class="tools"><select id="fKind"></select><select id="fStatus"></select><input id="q" placeholder="Search customer, counterparty or reference…"><span class="via" id="servedBy"></span><span style="flex:1"></span><button class="go" id="btnNew">+ New payment</button></div>
+    <div class="tw"><table><thead><tr><th>Date</th><th>Type</th><th>Customer</th><th>Counterparty</th><th class="n">Amount</th><th>Status</th><th>Reference</th><th>Updated via</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="via" style="margin-top:8px">All customers and payments are fictional. A debit above the balance fails (AM04) and a direct debit needs an active mandate (MD01): those are the cases customers call about. Every row is stored encrypted on disk (TDE) and replicated to every site.</div>
+  </section>
+</main>
+
+<main id="tab-issues" class="one" style="display:none">
+  <div class="two" style="grid-template-columns:minmax(320px,40%) 1fr">
+    <section class="card">
+      <h2>Customer issues <span class="via">phone calls and chats</span></h2>
+      <div class="tools"><select id="iFilter"></select><button class="ghost" id="btnIssue">+ Log a call or chat</button></div>
+      <table><tbody id="issueRows"></tbody></table>
+    </section>
+    <div id="detail"><section class="card"><span class="via">Choose an issue, or log a new one.</span></section></div>
+  </div>
+</main>
+
+<main id="tab-kb" class="one" style="display:none">
+  <section class="card">
+    <h2>Issue resolution table <span class="via">the only source the AI may suggest from</span></h2>
+    <p class="hint">Every row is an AIDB knowledge-base entry (pgvector): a new row is embedded automatically. Actions run only after an agent approves a suggestion.</p>
+    <div class="tw auto"><table><thead><tr><th>Category</th><th>Symptom</th><th>Resolution</th><th>Action</th><th>Active</th></tr></thead><tbody id="resRows"></tbody></table></div>
+  </section>
+  <div class="two">
+    <section class="card">
+      <h2>Add a resolution</h2>
+      <div class="row" style="margin-bottom:8px"><input class="fin" id="rCat" placeholder="Category (e.g. direct_debit)"><input class="fin" id="rSym" placeholder="Symptom" style="flex:1"><select class="fin" id="rAct"></select></div>
+      <textarea class="fin" id="rRes" placeholder="Resolution (what the agent says and does)"></textarea>
+      <div class="row" style="margin-top:8px"><button class="go" id="btnAddRes">Add</button><span id="kbErr" class="via" style="color:var(--coral)"></span></div>
+    </section>
+    <section class="card">
+      <h2>Try the retrieval <span class="via">AIDB retrieve_text over pgvector</span></h2>
+      <div class="row"><input class="fin" id="kQ" placeholder="Describe a customer problem" style="flex:1"><button class="ai" id="btnKb">Search the knowledge base</button></div>
+      <div class="thread" id="kOut"></div>
+    </section>
+  </div>
+</main>
+
+<main id="tab-monitor" class="one" style="display:none">
+  <section class="card">
+    <h2>Monitoring <span class="via">pg_stat_statements, per node, the app's own bookkeeping queries left out</span></h2>
+    <div class="tools"><label style="margin:0">Node</label><select id="monNode"></select>
+      <button class="go" id="btnWorkload">Run a sample workload</button><button class="ghost" id="btnMonReset">Reset statistics</button>
+      <span class="via" id="monMsg">Refreshes every 3 s.</span></div>
+  </section>
+  <div id="mon" class="three"></div>
+</main>
+
+<main id="tab-security" class="one" style="display:none">
+  <section class="card">
+    <h2>Transparent Data Encryption <span class="via">EDB Postgres Extended, AES-256, every node</span></h2>
+    <p class="hint">Customer, account and payment records are encrypted before they reach disk, in tables, indexes and WAL, and decrypted only inside Postgres. Applications and SQL see plain text; anyone with the disk, a backup or a volume snapshot sees ciphertext. The data key is itself wrapped with a passphrase (a KMS or HSM command in production).</p>
+    <div class="tw auto"><table><thead><tr><th>Node</th><th>Site</th><th>Postgres</th><th>TDE</th><th>Key length</th></tr></thead><tbody id="tdeRows"></tbody></table></div>
+  </section>
+  <section class="card">
+    <h2>Look at the data files</h2>
+    <p class="hint">Reads the first customer through SQL, then searches the node's data files on disk for the same name, and does the same on a throw-away Postgres without TDE.</p>
+    <div class="row"><select id="secNode"></select><button class="go" id="btnInspect">Inspect the disk</button></div>
+    <div id="inspect"></div>
+  </section>
+</main>
+
+<main id="tab-patching" class="one" style="display:none">
+  <section class="card">
+    <h2>Postgres versions <span class="via" id="verHead"></span><button class="ghost" id="btnVerRefresh" style="float:right;padding:3px 10px;font-size:12px">Refresh from the EDB repository</button></h2>
+    <div class="tw auto"><table><thead><tr><th>Node</th><th>Status</th><th>Running</th><th>Postgres 17 package</th><th>Postgres 18 package</th><th>PGD</th></tr></thead><tbody id="verRows"></tbody></table></div>
+  </section>
+  <section class="card">
+    <h2>Available versions <span class="via">Postgres Extended in the EDB repository</span></h2>
+    <div id="avail17" style="margin-bottom:10px"></div><div id="avail18"></div>
+  </section>
+  <div class="two">
+    <section class="card">
+      <h2>Minor patch</h2>
+      <p class="hint">Security and bug-fix release within the same major. Rolling: one node at a time, the write leader last (leadership is handed over first), the other nodes keep serving the app.</p>
+      <div class="row"><select id="minorVer"></select><button id="btnMinor" class="go">Apply minor patch</button></div>
+    </section>
+    <section class="card">
+      <h2>Major upgrade</h2>
+      <p class="hint">Postgres 17 → 18 with <code>pgd node upgrade</code> (pg_upgrade), one node at a time; the TDE key is carried over to the new cluster.</p>
+      <div class="row"><select id="majorVer"></select><button id="btnUpgrade">Upgrade to Postgres 18</button><span id="verSummary" class="via"></span></div>
+    </section>
+  </div>
+  <section class="card opcard" style="display:none" data-p="p"></section>
+</main>
+
+<main id="tab-sql" class="one" style="display:none">
+  <div class="con">
+    <section class="card cat" id="cat"></section>
+    <section class="card" style="min-width:0">
+      <h2>Run on the cluster</h2>
+      <div class="row" style="margin-bottom:8px"><label style="margin:0">Run on</label><select id="target"></select>
+        <span class="via">SQL, <code>pgd …</code> CLI commands, or <code>scale add|remove</code>, <code>patch [17.x]</code>, <code>upgrade [18.x]</code>. Ctrl/⌘+Enter runs.</span></div>
+      <textarea id="sqlbox" spellcheck="false" placeholder="SELECT * FROM bdr.node_summary;"></textarea>
+      <div class="row" style="margin:10px 0 0"><button id="btnRun" class="go">Run</button><button class="ghost" id="btnClear">Clear</button></div>
+      <div id="out"></div>
+    </section>
+  </div>
+</main>
+
+<main id="tab-chat" class="one" style="display:none">
+  <section class="card">
+    <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Chatbot <span class="via" style="flex:1">ask about payments and collections in plain language · AIDB agent <code>payments_chatbot</code></span><button class="ghost" id="chatSettings" type="button" style="padding:4px 12px;font-size:12px">⚙ Settings</button></h2>
+    <p class="hint" id="chatStatus"></p>
+    <div class="chips" id="chips"></div>
+    <div class="chatlog" id="chatlog"><div class="msg bot">Hello! Ask me anything about the payments, for example how many were returned, or how many direct debits there are per branch. The agent writes the SQL, runs it read-only on the cluster and explains the result.</div></div>
+    <form class="chat-in" id="chatform"><input id="chatq" autocomplete="off" placeholder="How many payments failed?"><button class="go" id="chatgo">Ask</button></form>
+  </section>
+</main>
+
+<main id="tab-aidb" class="one" style="display:none">
+  <section class="card">
+    <h2>AIDB commands <span class="via">what it takes to build the knowledge base, the drafts and the chatbot; the app runs steps 2 to 6 and 9 for you when the cluster is ready</span></h2>
+    <div id="aisteps"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <h3>New payment or collection</h3>
+    <label>Account</label><select name="account_id" id="fAcc"></select>
+    <div class="row"><div style="flex:1"><label>Type</label><select name="kind" id="fKindNew"></select></div><div style="flex:1"><label>Amount</label><input name="amount" type="number" step="0.01" min="0.01"></div></div>
+    <label>Beneficiary / debtor / creditor</label><input name="counterparty" placeholder="For a direct debit: the creditor of the mandate">
+    <div id="repl"></div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button type="button" class="ghost" id="dcancel">Close</button><button type="submit" id="dsave" class="go">Submit</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="issuedlg">
+  <form method="dialog" id="issuefrm">
+    <h3>Log a call or chat</h3>
+    <div class="row"><div style="flex:1"><label>Channel</label><select name="channel"><option value="phone">📞 Phone call</option><option value="chat">💬 Chat</option></select></div>
+      <div style="flex:2"><label>Customer</label><select name="customer_id" id="iCust"></select></div></div>
+    <label>Payment concerned</label><select name="payment_id" id="iPay"></select>
+    <label>Subject</label><input name="subject">
+    <label>What the customer says (for a call: your notes)</label><textarea class="fin" name="message"></textarea>
+    <div id="issueErr" style="color:var(--coral);margin-top:8px"></div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="ghost" id="icancel">Close</button><button type="submit" class="go">Create</button></div>
+  </form>
+</dialog>
+<dialog id="multidlg">
+  <div style="padding:20px">
+    <h3>Multi-country network</h3>
+    <p class="hint">One bank site in the capital of each country, replicating across borders. Click the countries in the order you want them: the first three become the PGD cluster.</p>
+    <div class="mclist" id="mcList"></div>
+    <div id="mcSummary" style="margin-top:12px"></div>
+    <p class="hint" id="mcHint" style="margin-top:6px"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" id="mcCancel" type="button">Cancel</button><button class="go" id="mcCreate" type="button" disabled>Create network</button></div>
+  </div>
+</dialog>
+<dialog id="langdlg">
+  <form method="dialog" id="langfrm">
+    <h3 id="langTitle"></h3>
+    <p class="hint" id="langMsg" style="white-space:pre-line"></p>
+    <label for="langSel">Language of the data and the AI</label><select id="langSel"></select>
+    <p class="hint" id="langNote" style="margin-top:8px"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button type="button" class="ghost" id="langCancel">Cancel</button><button type="submit" class="go">Create cluster</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="chatdlg">
+  <form method="dialog" id="chatcfg">
+    <h3>Chat model settings</h3>
+    <p class="hint">Connect the chatbot and the reply drafts to any model server. AIDB registers it as a model and recreates the agent. Local servers (LM Studio, Ollama) need no API key; <code>localhost</code> means this Mac.</p>
+    <label>Preset</label><select id="cfgPreset"></select>
+    <label>API</label><select id="cfgProvider" name="provider"></select>
+    <label>URL <span style="text-transform:none;letter-spacing:0">(empty = the provider's default)</span></label><input name="url" id="cfgUrl" placeholder="http://localhost:1234/v1/responses" autocomplete="off">
+    <label>Model</label><input name="model" id="cfgModel" placeholder="google/gemma-4-12b-qat" autocomplete="off">
+    <label>API key <span style="text-transform:none;letter-spacing:0" id="cfgKeyHint"></span></label><input name="api_key" id="cfgKey" type="password" autocomplete="off" placeholder="not needed for local servers">
+    <div id="cfgErr" style="color:#8a2c14;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button type="button" class="ghost" id="cfgCancel">Cancel</button><button type="submit" class="go" id="cfgSave">Connect and save</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="popup"><div style="padding:22px">
+  <h3 id="ptitle"></h3><p id="pmsg" style="margin:0 0 18px;color:var(--slate);white-space:pre-line"></p>
+  <div class="row" style="justify-content:flex-end"><button class="ghost" id="pcancel">Cancel</button><button id="pok">OK</button></div>
+</div></dialog>
+
+<script src="/ui-i18n.js"></script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], NS="http://www.w3.org/2000/svg";
+const ESC=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KINDS={transfer:"Transfer",supplier:"Supplier payment",payroll:"Payroll",collection:"Collection",direct_debit:"Direct debit"};
+const STATUSES=["pending","executed","failed","returned","rejected"];
+const ACTIONS=["none","retry_payment","recall_payment","refund_fee","refund_payment","revoke_mandate","refund_and_revoke_mandate","escalate"];
+let LANGS={names:{en:"English"},by_country:{},multilingual_countries:[],embed:{}};
+// Languages offered for a country code or "multi:..." network; the first one is the default.
+const langsFor=code=>LANGS.by_country[code]||["en"];
+// Ask for the data language, then resolve with it (null if cancelled). One language only: a plain confirmation.
+function chooseLang({code,title,msg}){
+  const list=langsFor(code);
+  if(list.length<2)return popup({title,msg,ok:"Create cluster"}).then(ok=>ok?list[0]:null);
+  return new Promise(res=>{
+    const d=$("#langdlg"), sel=$("#langSel"), multilingual=l=>l!=="en"||(code.replace("multi:","").split(",").some(c=>LANGS.multilingual_countries.includes(c)));
+    $("#langTitle").textContent=title; $("#langMsg").textContent=msg;
+    sel.innerHTML=list.map(l=>`<option value="${l}">${ESC(LANGS.names[l]||l)}</option>`).join("");
+    const note=()=>{$("#langNote").textContent=`The resolution table, the sample issues and the AI replies are created in ${LANGS.names[sel.value]}. `+(multilingual(sel.value)?`Embeddings use a multilingual model (${LANGS.embed.multi}), so Darija, Arabic and French questions find the right resolution.`:`Embeddings use ${LANGS.embed.default}.`)};
+    sel.onchange=note; note();
+    let done=false; const fin=v=>{if(done)return;done=true;d.close();res(v)};
+    $("#langfrm").onsubmit=e=>{e.preventDefault();fin(sel.value)}; $("#langCancel").onclick=()=>fin(null); d.oncancel=()=>fin(null);
+    d.showModal();
+  });
+}
+let S=null, C=null, branch="", curTab="cluster", mapCountry=null, geo=null, lastOpStatus="", verData=null, openIssue=null, CUST=[], kind="", status="", issueFilter="open";
+
+// ---- helpers --------------------------------------------------------------------------------------
+const nodes=()=>Object.values(S.nodes), active=()=>nodes().filter(n=>n.status!=="spare"), upNodes=()=>nodes().filter(n=>n.status==="up");
+const country=()=>S.country&&C?C[S.country]:null;
+const money=n=>Number(n).toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
+const cur=()=>S&&S.currency||"EUR";
+const stChip=s=>`<span class="chip ${{executed:"dis",resolved:"dis",applied:"dis",active:"dis",pending:"warn",open:"warn",proposed:"warn",failed:"bad",returned:"bad",rejected:"bad",escalated:"bad",revoked:"bad"}[s]||""}">${ESC(s)}</span>`;
+function popup({title,msg,ok="OK",cancel="Cancel",danger=false,alertOnly=false}){
+  return new Promise(res=>{
+    const d=$("#popup"); $("#ptitle").textContent=title; $("#pmsg").textContent=msg;
+    const o=$("#pok"), c=$("#pcancel"); o.textContent=ok; o.className=danger?"danger":""; c.textContent=cancel; c.style.display=alertOnly?"none":"";
+    const done=v=>{d.close();res(v)}; o.onclick=()=>done(true); c.onclick=()=>done(false); d.oncancel=()=>res(false);
+    d.showModal();
+  });
+}
+const toast=m=>popup({title:"Something went wrong",msg:m,alertOnly:true});
+async function send(path,body,method="POST"){
+  const r=await fetch(path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+  const j=await r.json(); if(!r.ok)throw new Error(j.error||"error"); return j;
+}
+async function post(path,body){try{const j=await send(path,body);poll();return j}catch(e){toast(e.message);poll()}}
+async function getJSON(u){const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||"error");return j}
+const vnum=v=>(v||"").split("-")[0].split(".").map(Number);
+const vcmp=(a,b)=>{const x=vnum(a),y=vnum(b);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+
+// ---- map ------------------------------------------------------------------------------------------
+function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e}
+function buildMap(){
+  const c=country(), m=$("#map"); m.innerHTML=""; mapCountry=S.country; if(!c)return;
+  const [lon0,lat0,lon1,lat1]=c.view, cosf=Math.cos((lat0+lat1)/2*Math.PI/180);
+  const K=Math.min(560/((lon1-lon0)*cosf),740/(lat1-lat0)), W=(lon1-lon0)*cosf*K, H=(lat1-lat0)*K;
+  const P=(lon,lat)=>[(lon-lon0)*cosf*K,(lat1-lat)*K];
+  geo={P,W,H,K};
+  m.setAttribute("viewBox",`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+  const path=rings=>(rings||[]).map(r=>"M"+r.map(p=>P(p[0],p[1]).map(v=>v.toFixed(1)).join(",")).join("L")+"Z").join("");
+  const span=lon1-lon0, step=span>150?30:span>70?10:span>35?5:span>8?2:1;
+  for(let lon=Math.ceil(lon0/step)*step;lon<=lon1;lon+=step){const[x]=P(lon,0);el("line",{x1:x,y1:0,x2:x,y2:H,class:"grat"},m)}
+  for(let lat=Math.ceil(lat0/step)*step;lat<=lat1;lat+=step){const[,y]=P(0,lat);el("line",{x1:0,y1:y,x2:W,y2:y,class:"grat"},m)}
+  el("path",{d:path(c.neighbours),class:"neigh"},m);
+  el("path",{d:path(c.outline),class:"land",id:"land"},m);
+  el("g",{id:"links"},m); el("g",{id:"pins"},m);
+}
+function health(){
+  const act=active(); if(!act.length)return "up";
+  if(S.op.status==="running"&&["upgrade","minor"].includes(S.op.kind)&&act.some(n=>n.id===S.op.node))return "warn";
+  if(act.every(n=>n.status==="down"))return "down";
+  return act.some(n=>n.status!=="up")?"warn":"up";
+}
+const pos=n=>geo.P(n.lon,n.lat);
+function curve(a,b,bend){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1];return `M${a[0]},${a[1]} Q${mx-dy*bend},${my+dx*bend} ${b[0]},${b[1]}`}
+function drawMap(){
+  if(mapCountry!==S.country||!geo)buildMap(); if(!geo||!country())return;
+  $("#land").setAttribute("class","land "+health());
+  const L=$("#links"); L.innerHTML="";
+  const act=active();
+  for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){
+    const a=act[i],b=act[j], ok=a.status==="up"&&b.status==="up", d=curve(pos(a),pos(b),j-i>1?0.16:0.0);
+    if(ok){el("path",{d,class:"link up"},L);el("path",{d,class:"flow a"},L);el("path",{d,class:"flow b"},L).style.animationDelay="-.5s"}
+    else el("path",{d,class:"link down"},L)}
+  const cl=S.nodes[S.client];
+  if(S.serving&&cl){
+    const p=pos(cl); let c=[p[0]-70,p[1]-62]; c[0]=Math.min(Math.max(c[0],42),geo.W-42); c[1]=Math.min(Math.max(c[1],20),geo.H-20);
+    const t=pos(S.nodes[S.serving]), home=S.serving===S.client;
+    el("path",{d:`M${c[0]},${c[1]} L${t[0]},${t[1]}`,class:"appline"},L);
+    const g=el("g",{},L); el("rect",{x:c[0]-30,y:c[1]-12,width:60,height:22,rx:11,fill:home?"#28495A":"#E96F4C"},g);
+    el("text",{x:c[0],y:c[1]+3,"text-anchor":"middle",fill:"#fff","font-size":11,"font-weight":700,"font-family":"sans-serif"},g).textContent="APP";
+  }
+  const G=$("#pins"); G.innerHTML="";
+  for(const n of nodes()){
+    const spare=n.status==="spare", [x,y]=pos(n);
+    const cls=spare?"spare":n.status==="down"?"down":(n.status==="up"&&!(S.op.node===n.id&&S.op.status==="running"))?"":"warn";
+    const g=el("g",{class:"pin "+cls,transform:`translate(${x},${y})`},G);
+    if(!spare)el("circle",{r:20,class:"halo"},g);
+    el("circle",{r:spare?9:13,class:"core"},g);
+    const s=spare?4:6; el("path",{d:`M0,${-s}V${s}M${-s},0H${s}`,class:"cross"},g);
+    el("text",{y:spare?22:32,class:"city","font-size":spare?10:12},g).textContent=n.city;
+    if(!spare){
+      el("text",{y:44,class:"nn"},g).textContent=n.node_name+(n.status==="down"?" · DOWN":n.tde?" 🔒":"");
+      if(n.version){el("rect",{x:-22,y:-37,width:44,height:15,rx:7.5,fill:n.version.startsWith("18")?"#05825F":"#567F8D"},g);
+        el("text",{y:-26,class:"ver"},g).textContent="PG "+n.version.split(".")[0]}
+    }
+  }
+}
+
+// ---- cluster panels -------------------------------------------------------------------------------
+function sites(){
+  const busy=S.op.status==="running";
+  $("#sites").innerHTML=active().map(n=>{
+    const st=n.status==="down"?"down":n.status==="up"?"up":"warn", label={up:"Online",down:"Stopped",warn:"Starting"}[st];
+    return `<div class="site ${st}"><h3><span>${ESC(n.city)}${n.country?` <small class="via">${ESC(n.country)}</small>`:""}</span><span class="badge ${st}">${label}</span></h3>
+      <div class="hosp">${ESC(n.branch)}</div>
+      <div class="facts"><div><span>Node</span><b>${ESC(n.node_name)}</b></div>
+        <div><span>Postgres</span><b>${n.version?ESC(n.version):"–"}</b></div>
+        <div><span>Payments</span><b>${n.payments??"–"}</b></div>
+        <div><span>TDE</span><b>${n.status==="up"?(n.tde?"AES-256 on":"off"):"–"}</b></div></div>
+      <div class="row">${n.status==="down"?`<button class="go" data-nact="start" data-n="${n.id}">Start node</button>`:`<button class="danger" data-nact="stop" data-n="${n.id}" ${busy||n.status!=="up"?"disabled":""}>Stop node</button>`}</div></div>`}).join("");
+}
+const extras=()=>nodes().filter(n=>n.spare);
+function addRemove(){
+  const busy=S.op.status==="running", idle=extras().find(n=>n.status==="spare"), joined=[...extras()].reverse().find(n=>n.status==="up");
+  const total=active().length;
+  $("#btnAdd").disabled=busy||!idle||!S.ready;
+  $("#btnAdd").textContent=idle?`Add node (${total} → ${total+1}${idle?`, ${idle.city}`:""})`:"Network full (5 nodes)";
+  $("#btnRemove").disabled=busy||!joined;
+}
+function renderOps(){
+  const run=S.op.status==="running", show=S.op.kind&&S.op.kind!=="setup"&&S.op.kind!=="reset"&&(run||S.op.log.length);
+  $$(".opcard").forEach(card=>{
+    card.style.display=show?"":"none"; if(!show)return;
+    if(!card.dataset.built){card.dataset.built=1;card.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0"><span class="optitle"></span><button class="ghost optoggle" style="padding:3px 10px;font-size:12px">Collapse ▴</button></h2><div class="opbody" style="margin-top:10px"><div class="steps"></div><div class="opmsg"></div><div class="log"></div></div>`;
+      card.querySelector(".optoggle").onclick=()=>{const b=card.querySelector(".opbody"),h=b.style.display==="none";b.style.display=h?"":"none";card.querySelector(".optoggle").textContent=h?"Collapse ▴":"Expand ▾"}}
+    card.querySelector(".optitle").textContent={upgrade:"Rolling major upgrade 17 → 18",minor:"Rolling minor patch","scale-add":"Adding a node","scale-remove":"Removing a node"}[S.op.kind]||"Operation";
+    const doneIdx=S.op.steps.findIndex(s=>S.op.node&&S.nodes[S.op.node]&&s===S.nodes[S.op.node].node_name);
+    card.querySelector(".steps").innerHTML=["upgrade","minor"].includes(S.op.kind)?S.op.steps.map((s,i)=>{const cls=S.op.status==="done"||(run&&i<doneIdx)?"ok":run&&i===doneIdx?"run":"";return `<span class="step ${cls}">${ESC(s)}</span>`}).join(""):"";
+    const m=card.querySelector(".opmsg"); m.textContent=S.op.step||""; m.className="opmsg"+(S.op.status==="failed"?" fail":"");
+    const lg=card.querySelector(".log"), atBottom=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-20;
+    lg.textContent=S.op.log.join("\n"); if(atBottom)lg.scrollTop=lg.scrollHeight;
+  });
+}
+function stats(){
+  const w=S.workload;
+  $("#avail").innerHTML=`<span class="dot ${w.fail&&w.samples.slice(-3).some(s=>!s.ok)?"bad":""}"></span><span>App availability ${w.availability}%</span>`;
+  $("#kAvail").textContent=w.availability+"%"; $("#kSwitch").textContent=w.switches; $("#kFail").textContent=w.fail;
+  const sv=S.serving&&S.nodes[S.serving]; $("#kServing").textContent=sv?sv.node_name:"none";
+  $("#hb").innerHTML=w.samples.map(s=>`<span class="${s.ok?"":"f"}" title="${s.ok?s.node+" · "+s.ms+" ms":"failed"}"></span>`).join("");
+  const sy=$("#sync"); sy.textContent=S.in_sync?"all sites in sync":"converging…"; sy.className="sync"+(S.in_sync?"":" off");
+}
+function header(){
+  const c=country();
+  UI.setLang(c&&S.lang||"en");
+  const ttl={es:"Centro de llamadas de pagos",fr:"Centre d'appels paiements",it:"Call center pagamenti",ar:"مركز اتصال المدفوعات",dr:"مركز اتصال الخلاصات"}[S.lang];
+  $("#title").firstChild.textContent=c?(ttl?`${ttl} · ${c.flag} ${c.name}`:`${c.flag} ${c.name} payments call centre`):"Payments call centre";
+  $("#subtitle").textContent=c?`${active().length} PGD nodes · EDB Postgres Extended with TDE`:"on EDB Postgres Distributed";
+  $("#btnCountry").style.display=c?"":"none";
+  const lp=$("#langPill"); lp.style.display=c?"":"none"; lp.textContent="🌐 "+(LANGS.names[S.lang]||S.lang||"English");
+  document.documentElement.lang=S.lang==="dr"?"ar-MA":S.lang||"en";
+  $("#mapTitle").textContent=c?`${c.name}: bank sites & replication`:"Bank sites & replication";
+  const sel=$("#clientNode"), core=["1","2","3"].filter(i=>S.nodes[i]);
+  const html=core.map(i=>`<option value="${i}">${ESC(S.nodes[i].city)}</option>`).join("");
+  if(sel._h!==html){sel.innerHTML=html;sel._h=html}
+  sel.value=S.client;
+}
+function overlay(){
+  const o=$("#boot"), resetting=S.op.kind==="reset"&&S.op.status==="running", failed=S.op.kind==="setup"&&S.op.status==="failed";
+  if(S.country&&S.ready&&!resetting){o.style.display="none";return}
+  o.style.display="flex";
+  const pick=!S.country&&!resetting;
+  $("#pick").style.display=pick?"":"none"; $("#prog").style.display=pick?"none":"";
+  if(pick)return;
+  $("#progTitle").textContent=resetting?"Removing the cluster…":failed?"Setup failed":`Creating the ${country()?country().name:""} bank cluster…`;
+  $("#bootmsg").textContent=resetting?S.op.step:S.op.kind==="setup"&&S.op.step?S.op.step:S.boot;
+  const idx={"1":0,"2":1,"3":2}[S.op.node]??3;
+  $("#progSteps").innerHTML=S.op.kind==="setup"?S.op.steps.map((s,i)=>`<span class="step ${S.op.status==="done"||i<idx?"ok":i===idx&&!failed?"run":""}">${ESC(s)}</span>`).join(""):"";
+  const lg=$("#progLog"), atBottom=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-20;
+  lg.textContent=S.op.log.join("\n"); if(atBottom)lg.scrollTop=lg.scrollHeight;
+  $("#progFail").style.display=failed?"flex":"none";
+}
+function buildPicker(){
+  const multi=`<button class="country multi" data-multi="1"><span class="fl">🌍</span><b>Multi-country</b><small>choose 3 to 5 countries: one site in each, replicated across borders</small></button>`;
+  $("#countries").innerHTML=(Object.keys(C).length>2?multi:"")+Object.values(C).map(c=>`<button class="country" data-country="${c.code}"><span class="fl">${c.flag}</span><b>${ESC(c.name)}</b><small>${c.sites.slice(0,3).map(s=>ESC(s.city)).join(" · ")}</small></button>`).join("");
+}
+// ---- multi-country choice -------------------------------------------------------------------------
+let multiPick=[];
+function multiDialog(){
+  multiPick=[];
+  $("#mcList").innerHTML=Object.values(C).filter(c=>c.code!=="eu").map(c=>`<button type="button" class="mc" data-mc="${c.code}"><span>${c.flag}</span> ${ESC(c.name)}<small>${ESC(c.sites[0].city)}</small></button>`).join("");
+  multiRender(); $("#multidlg").showModal();
+}
+function multiRender(){
+  $$("#mcList .mc").forEach(b=>{const i=multiPick.indexOf(b.dataset.mc); b.classList.toggle("on",i>=0); b.dataset.n=i>=0?i+1:""; b.disabled=i<0&&multiPick.length>=5});
+  const names=multiPick.map(k=>C[k]);
+  $("#mcSummary").innerHTML=names.length?names.map((c,i)=>`<span class="chip ${i<3?"":"spare"}">${i+1}. ${c.flag} ${ESC(c.sites[0].city)}${i<3?"":" (spare)"}</span>`).join(" "):"Pick 3 to 5 countries.";
+  $("#mcCreate").disabled=multiPick.length<3;
+  $("#mcHint").textContent=multiPick.length<3?`${3-multiPick.length} more to go.`:multiPick.length<5?"The first three form the cluster; the rest are spare sites for Add node, which are filled up with the second city of the countries picked.":"The first three form the cluster; the other two are spare sites for Add node.";
+}
+async function ensureCountry(){
+  const k=S&&S.country; if(!k||C[k]||!k.startsWith("multi:")||ensureCountry.busy===k)return;
+  ensureCountry.busy=k;
+  try{C[k]=await getJSON("/api/country/config?code="+encodeURIComponent(k))}catch(e){ensureCountry.busy=null}
+}
+
+// ---- payments -------------------------------------------------------------------------------------
+async function loadPayments(){
+  if(!S||!S.ready||curTab!=="payments")return;
+  const u=new URLSearchParams(); if(branch)u.set("branch",branch); if(kind)u.set("kind",kind); if(status)u.set("status",status); if($("#q").value)u.set("q",$("#q").value);
+  try{
+    const [j,d]=await Promise.all([getJSON("/api/payments?"+u),getJSON("/api/dashboard")]), sv=S.nodes[j.served_by];
+    $("#servedBy").textContent=`Served by ${sv.node_name} (${sv.city})`;
+    $("#kinds").innerHTML=d.by_kind.map(k=>`<div class="kpi"><b>${money(k.executed_amount)} ${cur()}</b><span>${KINDS[k.kind]}</span><small>${k.n} payments · ${k.pending} pending · ${k.problems} with problems</small></div>`).join("");
+    $("#rows").innerHTML=j.payments.map(p=>`<tr><td class="nw">${ESC(p.created_at.slice(0,10))}</td><td>${KINDS[p.kind]}</td><td><b>${ESC(p.customer_name)}</b><div class="via">${ESC(p.branch)}</div></td><td>${ESC(p.counterparty)}</td><td class="n nw">${p.direction==="credit"?"+":"−"}${money(p.amount)} ${ESC(p.currency)}</td><td class="nw">${stChip(p.status)} <span class="via">${ESC(p.reason_code||"")}</span></td><td class="via">${ESC(p.reference)}</td><td class="via">${ESC(p.updated_via)}</td></tr>`).join("");
+  }catch(e){$("#servedBy").textContent="No node reachable: "+e.message}
+}
+function branchTabs(){
+  const hs=active().map(n=>[n.city,n.city]);
+  $("#tabs").innerHTML=[["","All sites"],...hs].map(([v,l])=>`<button class="tab ${branch===v?"on":""}" data-h="${ESC(v)}">${ESC(l)}</button>`).join("");
+}
+function filterSelects(){
+  const k=$("#fKind"), s=$("#fStatus");
+  if(!k.options.length){
+    k.innerHTML=`<option value="">All types</option>`+Object.entries(KINDS).map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
+    s.innerHTML=`<option value="">All statuses</option>`+STATUSES.map(v=>`<option>${v}</option>`).join("");
+    $("#fKindNew").innerHTML=Object.entries(KINDS).map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
+    k.onchange=()=>{kind=k.value;loadPayments()}; s.onchange=()=>{status=s.value;loadPayments()};
+    $("#iFilter").innerHTML=["open","resolved","escalated",""].map(v=>`<option value="${v}">${v||"all"}</option>`).join("");
+    $("#iFilter").onchange=e=>{issueFilter=e.target.value;loadIssues()};
+    $("#rAct").innerHTML=ACTIONS.map(a=>`<option>${a}</option>`).join("");
+  }
+}
+$("#q").oninput=(()=>{let h;return()=>{clearTimeout(h);h=setTimeout(loadPayments,250)}})();
+$("#dcancel").onclick=()=>$("#dlg").close();
+$("#frm").onsubmit=async e=>{
+  e.preventDefault(); const f=$("#frm").elements, body={};
+  for(const k of["account_id","kind","amount","counterparty"])body[k]=f[k].value;
+  $("#dsave").disabled=true; $("#repl").innerHTML='<div class="r"><span>Writing…</span></div>';
+  try{
+    const j=await send("/api/payments",body), sv=S.nodes[j.served_by], p=j.payment;
+    $("#repl").innerHTML=`<div class="r"><span><b>${stChip(p.status)} ${p.reason_code?ESC(p.reason_code)+" · ":""}committed on ${ESC(sv.node_name)} (${ESC(sv.city)})</b></span><span>${j.commit_ms} ms</span></div>`+
+      j.replication.map(x=>{const n=S.nodes[x.node];return `<div class="r"><span>${ESC(n.node_name)} (${ESC(n.city)})</span><span style="color:${x.ms!=null?"var(--green)":"var(--coral)"};font-weight:700">${x.ms!=null?"replicated in "+x.ms+" ms":"unreachable, will catch up"}</span></div>`}).join("");
+    loadPayments();
+  }catch(err){$("#repl").innerHTML=`<div class="r" style="color:var(--coral)">Write failed: ${ESC(err.message)}</div>`}
+  $("#dsave").disabled=false;
+};
+async function loadCustomers(){const j=await getJSON("/api/customers");CUST=j.customers;return CUST}
+async function openNewPayment(){
+  await loadCustomers();
+  $("#fAcc").innerHTML=CUST.map(c=>`<option value="${c.account_id}">${ESC(c.name)} · ${ESC(c.iban)} · ${money(c.balance)} ${ESC(c.currency)}</option>`).join("");
+  $("#frm").reset(); $("#repl").innerHTML=""; $("#dsave").disabled=false; $("#dlg").showModal();
+}
+
+// ---- call centre ----------------------------------------------------------------------------------
+async function loadIssues(){
+  if(!S||!S.ready||curTab!=="issues")return;
+  const j=await getJSON("/api/issues"+(issueFilter?"?status="+issueFilter:""));
+  $("#issueRows").innerHTML=j.issues.map(i=>`<tr class="click" data-issue="${i.id}"><td>${i.channel==="phone"?"📞":"💬"}</td><td><b>${ESC(i.subject)}</b><div class="via">${ESC(i.customer_name)}${i.payment_kind?" · "+KINDS[i.payment_kind]:""}</div></td><td class="nw">${stChip(i.status)}${i.pending_ai>0?' <span class="badge ai">AI proposal</span>':""}</td></tr>`).join("")||'<tr><td class="via">Nothing here.</td></tr>';
+  if(openIssue&&!$("#detail").dataset.id)showIssue(openIssue);
+}
+async function showIssue(id){
+  openIssue=id; $("#detail").dataset.id=id;
+  const i=await getJSON("/api/issues/"+id), p=i.payment, prop=i.suggestions.find(s=>s.status==="proposed");
+  const agent=localStorage.getItem("agent")||"";
+  $("#detail").innerHTML=`<section class="card">
+    <h2 style="margin-bottom:4px">${i.channel==="phone"?"📞":"💬"} ${ESC(i.subject)} ${stChip(i.status)}</h2>
+    <div class="via">${ESC(i.customer_name)}${p?` · ${KINDS[p.kind]} ${money(p.amount)} ${ESC(p.currency)} ${ESC(p.counterparty)} · ${stChip(p.status)} ${ESC(p.reason_code||"")}`:" · no payment linked"}</div>
+    <div class="thread">${i.messages.map(m=>`<div class="im ${m.sender}">${ESC(m.body)}</div>`).join("")}</div>
+    ${i.status==="open"?`
+    <div class="row" style="margin-bottom:8px"><input class="fin" id="mBody" placeholder="Add a message" style="flex:1"><select class="fin" id="mWho"><option value="customer">customer</option><option value="agent">agent</option></select><button class="ghost" data-addmsg="${id}">Add</button></div>
+    <div class="row"><input class="fin" id="agent" placeholder="Your name (required to approve)" value="${ESC(agent)}">
+      <button class="ai" id="btnSuggest" data-suggest="${id}">✨ Suggest a resolution (AI)</button>
+      <button class="ghost" data-close="${id}">Close manually</button><span id="issErr" class="via" style="color:var(--coral)"></span></div>`:""}
+    ${prop?`<div class="aibox"><div class="row" style="margin-bottom:4px"><b>✨ AI proposal</b> <span class="badge ai">needs your approval</span> <span class="via">retrieval: ${ESC(prop.retrieval)} · draft: ${ESC(prop.draft_source)}</span></div>
+      <div class="via" style="margin-bottom:8px">Proposed action: <b>${ESC(prop.proposed_action)}</b>. Nothing happens until you approve.</div>
+      <textarea class="fin" id="sReply">${ESC(prop.draft_reply)}</textarea>
+      <div class="row" style="margin-top:8px"><button class="go" data-decide="approve" data-sid="${prop.id}">Approve and send</button><button class="danger" data-decide="reject" data-sid="${prop.id}">Reject</button></div></div>`:""}
+    ${i.suggestions.filter(s=>s.status!=="proposed").map(s=>`<div class="via" style="margin-top:8px">${stChip(s.status)} AI proposal${s.decided_by?" by "+ESC(s.decided_by):""}</div>`).join("")}
+  </section>`;
+  const a=$("#agent"); if(a)a.oninput=()=>localStorage.setItem("agent",a.value);
+}
+const issErr=m=>{const e=$("#issErr");e?e.textContent=m:toast(m)};
+async function openIssueDialog(){
+  await loadCustomers();
+  $("#iCust").innerHTML=CUST.map(c=>`<option value="${c.id}">${ESC(c.name)}</option>`).join("");
+  $("#issuefrm").reset(); $("#issueErr").textContent=""; await loadCustPays(); $("#issuedlg").showModal();
+}
+async function loadCustPays(){
+  const r=await getJSON("/api/payments?customer="+$("#iCust").value);
+  $("#iPay").innerHTML='<option value="">No payment linked</option>'+r.payments.slice(0,40).map(p=>`<option value="${p.id}">${ESC(p.created_at.slice(0,10))} · ${KINDS[p.kind]} · ${ESC(p.counterparty)} · ${money(p.amount)} ${ESC(p.currency)} · ${p.status}</option>`).join("");
+}
+$("#iCust").onchange=loadCustPays; $("#icancel").onclick=()=>$("#issuedlg").close();
+$("#issuefrm").onsubmit=async e=>{
+  e.preventDefault(); const f=$("#issuefrm").elements;
+  try{const r=await send("/api/issues",{channel:f.channel.value,customer_id:f.customer_id.value,payment_id:f.payment_id.value,subject:f.subject.value,message:f.message.value});
+    $("#issuedlg").close(); openIssue=r.issue.id; issueFilter="open"; $("#iFilter").value="open"; $("#detail").dataset.id=""; await loadIssues(); showIssue(openIssue);
+  }catch(err){$("#issueErr").textContent=err.message}
+};
+
+// ---- resolution table -----------------------------------------------------------------------------
+async function loadKb(){
+  if(!S||!S.ready||curTab!=="kb")return;
+  const r=await getJSON("/api/resolutions");
+  $("#resRows").innerHTML=r.resolutions.map(x=>`<tr><td>${ESC(x.category)}</td><td>${ESC(x.symptom)}</td><td>${ESC(x.resolution)}</td><td><span class="tag">${ESC(x.action)}</span></td><td><input type="checkbox" data-res="${x.id}" ${x.active?"checked":""}></td></tr>`).join("");
+}
+$("#btnAddRes").onclick=async()=>{
+  try{await send("/api/resolutions",{category:$("#rCat").value,symptom:$("#rSym").value,resolution:$("#rRes").value,action:$("#rAct").value});
+    for(const k of["#rCat","#rSym","#rRes"])$(k).value=""; $("#kbErr").textContent=""; loadKb();
+  }catch(e){$("#kbErr").textContent=e.message}
+};
+$("#btnKb").onclick=async()=>{
+  try{const r=await getJSON("/api/kb/search?q="+encodeURIComponent($("#kQ").value));
+    $("#kOut").innerHTML=r.results.map(x=>`<div class="im customer" style="max-width:100%"><b>${ESC(x.symptom)}</b> <span class="via">score ${x.score??"–"} · ${ESC(x.via)} · action ${ESC(x.action)}</span><br>${ESC(x.resolution)}</div>`).join("")||'<div class="via">No match.</div>';
+  }catch(e){$("#kbErr").textContent=e.message}
+};
+
+// ---- monitoring -----------------------------------------------------------------------------------
+function rankCard(title,sub,rows,key){
+  return `<section class="card rank"><h2>${title} <span class="via">${sub}</span></h2><div class="tw auto"><table><thead><tr><th>Query</th><th class="n">Calls</th><th class="n">Total ms</th><th class="n">Mean ms</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr><td class="q">${ESC(r.query)}</td><td class="n ${key==="calls"?"hl":""}">${r.calls}</td><td class="n ${key==="total"?"hl":""}">${r.total_ms}</td><td class="n ${key==="mean"?"hl":""}">${r.mean_ms}</td></tr>`).join(""):`<tr><td colspan="4" class="via">No statements yet: run the sample workload.</td></tr>`}</tbody></table></div></section>`;
+}
+async function loadMonitor(){
+  if(!S||!S.ready||curTab!=="monitor")return;
+  try{
+    const j=await getJSON("/api/monitor?node="+$("#monNode").value);
+    $("#mon").innerHTML=rankCard("Top 5 by mean time","slowest per call",j.mean,"mean")+rankCard("Top 5 by total time","most time spent",j.total,"total")+rankCard("Top 5 by calls","most executed",j.calls,"calls");
+  }catch(e){$("#mon").innerHTML=`<section class="card">${ESC(e.message)}</section>`}
+}
+function fillNodeSelect(sel,autoLabel){
+  const curv=sel.value, html=(autoLabel?`<option value="auto">${autoLabel}</option>`:"")+upNodes().map(n=>`<option value="${n.id}">${ESC(n.node_name)} (${ESC(n.city)})</option>`).join("");
+  if(sel._h!==html){sel.innerHTML=html;sel._h=html;sel.value=[...sel.options].some(o=>o.value===curv)?curv:sel.options[0]&&sel.options[0].value}
+}
+$("#btnWorkload").onclick=async()=>{
+  $("#btnWorkload").disabled=true; $("#monMsg").textContent="Running about 500 statements…";
+  try{const j=await send("/api/monitor/workload",{node:$("#monNode").value});$("#monMsg").textContent=`Workload finished in ${j.seconds} s.`}
+  catch(e){$("#monMsg").textContent="Workload failed: "+e.message}
+  $("#btnWorkload").disabled=false; loadMonitor();
+};
+$("#btnMonReset").onclick=async()=>{await post("/api/monitor/reset",{node:$("#monNode").value});$("#monMsg").textContent="Statistics reset on this node.";loadMonitor()};
+$("#monNode").onchange=loadMonitor;
+
+// ---- security -------------------------------------------------------------------------------------
+async function loadSecurity(){
+  if(!S||!S.ready||curTab!=="security")return;
+  try{
+    const j=await getJSON("/api/security");
+    $("#tdeRows").innerHTML=j.nodes.map(r=>{const n=S.nodes[r.id];return `<tr><td><b>${ESC(n.node_name)}</b></td><td>${ESC(n.branch)}</td><td>${ESC(r.version)}</td><td><span class="chip ${r.tde?"dis":""}">${r.tde?"encrypted":"off"}</span></td><td>${r.keylen?"AES-"+r.keylen:"–"}</td></tr>`}).join("");
+  }catch(e){}
+}
+$("#btnInspect").onclick=async()=>{
+  const b=$("#btnInspect"); b.disabled=true; $("#inspect").innerHTML='<p class="hint" style="margin-top:12px">Inspecting…</p>';
+  try{
+    const j=await send("/api/security/inspect",{node:$("#secNode").value});
+    const n=S.nodes[j.node], name=ESC(j.customer.name);
+    $("#inspect").innerHTML=`<div class="cmp">
+      <div class="side good"><h4>On ${ESC(n.node_name)} with TDE</h4>
+        <div class="via">SQL query result</div><div class="mono">${ESC(j.sql_sees)}</div>
+        <div class="via" style="margin-top:10px">Data file of the customers table (${ESC(j.file)}) containing “${name}”</div>
+        <div class="big ${+j.tde_matches===0?"grn":"red"}">${j.tde_matches} matches</div>
+        <div class="via">${j.tde_files_with_match} data or WAL files on this node contain it. First bytes on disk:</div><div class="mono">${ESC(j.tde_hex)}</div>
+        <div class="via" style="margin-top:10px">Key file: ${j.key_bytes} bytes, wrapped. Fingerprint <b>${ESC(j.key_fingerprint)}</b> (each node has its own key).</div></div>
+      <div class="side bad"><h4>Same text on a Postgres without TDE</h4>
+        <div class="via">Throw-away server started for this check</div>
+        <div class="via" style="margin-top:10px">Data file containing “${name}”</div>
+        <div class="big ${+j.plain_matches>0?"red":""}">${j.plain_matches} matches</div>
+        <div class="via">Readable straight from the file:</div><div class="mono">${ESC(j.plain_snippet||"(none)")}</div></div></div>`;
+  }catch(e){$("#inspect").innerHTML=`<p class="hint" style="color:var(--coral);margin-top:12px">${ESC(e.message)}</p>`}
+  b.disabled=false;
+};
+
+// ---- patching -------------------------------------------------------------------------------------
+async function loadVersions(refresh){
+  if(!S||!S.ready||curTab!=="patching")return;
+  try{
+    verData=await getJSON("/api/versions"+(refresh?"?refresh=1":""));
+    const d=verData, rows=d.nodes;
+    $("#verHead").textContent=`write leader: ${d.leader||"–"}`;
+    $("#verRows").innerHTML=rows.map(r=>{const n=S.nodes[r.id], p=r.packages||{};
+      return `<tr><td><b>${ESC(n.node_name)}</b> ${d.leader===n.node_name?'<span class="leader">leader</span>':""}<div class="via">${ESC(n.city)}</div></td><td>${r.status==="up"?'<span class="badge">Online</span>':'<span class="badge down">Stopped</span>'}</td><td><b>${ESC(r.server_version||"–")}</b></td><td>${ESC(p.pge17||"–")}</td><td>${ESC(p.pge18||"–")}</td><td>${ESC(r.pgd||(p.pgd?"pkg "+p.pgd:"–"))}</td></tr>`}).join("");
+    const running=v=>rows.filter(r=>r.server_version===v.split("-")[0]).length, inst=v=>rows.filter(r=>r.packages&&(r.packages.pge17===v||r.packages.pge18===v)).length;
+    const list=(m,title)=>{const a=d.available[m]||[];return `<div class="via" style="margin:0 0 4px"><b>${title}</b></div><div class="vers">`+a.map((v,i)=>{const run=running(v),ins=inst(v);
+      return `<div class="ver ${run?"run":ins?"inst":""} ${i===0?"latest":""}">${ESC(v)}<small>${run?`running on ${run} node${run>1?"s":""}`:ins?"installed, not running":i===0?"latest":"available"}</small></div>`}).join("")+`</div>`};
+    $("#avail17").innerHTML=list("17","Postgres Extended 17"); $("#avail18").innerHTML=list("18","Postgres Extended 18");
+    const major=d.major, avail=d.available[String(major)]||[], low=rows.filter(r=>r.server_version).map(r=>r.server_version).sort((a,b)=>vcmp(a,b))[0];
+    const newer=avail.filter(v=>low&&vcmp(v,low)>0), ms=$("#minorVer");
+    ms.innerHTML=newer.length?newer.map(v=>`<option>${ESC(v)}</option>`).join(""):'<option value="">up to date</option>';
+    const a18=d.available["18"]||[]; $("#majorVer").innerHTML=a18.map(v=>`<option>${ESC(v)}</option>`).join("");
+    const v17=rows.filter(r=>(r.server_version||"").startsWith("17")).length;
+    $("#btnMinor").disabled=!newer.length||S.op.status==="running"; $("#btnMinor").textContent=`Apply minor patch to ${major}.x`;
+    $("#btnUpgrade").disabled=!v17||S.op.status==="running"; $("#majorVer").disabled=!v17;
+    $("#verSummary").textContent=rows.length?`${rows.length-v17} of ${rows.length} nodes on PG 18`:"";
+  }catch(e){$("#verRows").innerHTML=`<tr><td colspan="6" class="via">${ESC(e.message)}</td></tr>`}
+}
+$("#btnVerRefresh").onclick=()=>loadVersions(true);
+$("#btnMinor").onclick=async()=>{const v=$("#minorVer").value; if(v&&await popup({title:`Patch every node to ${v}?`,msg:"One node at a time, followers first and the write leader last. Each node is stopped, its Postgres package replaced, and restarted; the other nodes keep serving the app.",ok:"Start patching"}))post("/api/minor",{version:v})};
+$("#btnUpgrade").onclick=async()=>{const v=$("#majorVer").value; if(await popup({title:`Upgrade to Postgres ${v}?`,msg:"Every node is upgraded from Postgres 17 with pgd node upgrade, one at a time, the write leader last. The TDE key moves to the new cluster; the other nodes keep serving the app.",ok:"Start upgrade"}))post("/api/upgrade",{version:v})};
+
+// ---- SQL & PGD commands tab -----------------------------------------------------------------------
+const CATALOG=[
+ ["Cluster status (pgd CLI)",[
+  ["Cluster overview and health","pgd cluster show","groups, nodes and health checks",1],
+  ["Nodes and their state","pgd nodes list","join state and up/down per node",1],
+  ["Group and write leader","pgd group group-1 show","who is the write leader of group-1",1],
+  ["Raft consensus","pgd raft show","leader, term and voting nodes per group",1],
+  ["Replication progress and lag","pgd replication show","slots, write/replay lag between every pair",1],
+  ["Recent cluster events","pgd events show","joins, parts, Raft changes, worker errors",1],
+  ["Commit scopes","pgd commit-scopes list","local, lag, majority and adaptive protect",1],
+  ["Verify against recommendations","pgd cluster verify","architecture and settings checks",1],
+  ["One node in detail","pgd node {n1} show","change the node name to inspect another",1]]],
+ ["Cluster status (SQL)",[
+  ["Which node answered me?","SELECT node_name, node_group_name, node_kind_name FROM bdr.local_node_summary;","the node this query ran on",1],
+  ["Members and join state","SELECT node_name, node_group_name, node_kind_name, peer_state_name, interface_connstr\nFROM bdr.node_summary ORDER BY node_name;","bdr.node_summary",1],
+  ["Replication links","SELECT origin_name, target_name, subscription_status\nFROM bdr.subscription_summary ORDER BY 1, 2;","every origin to target stream",1],
+  ["Replication lag","SELECT target_name, replay_lag, replay_lag_bytes\nFROM bdr.node_replication_rates ORDER BY 1;","as seen from this node",1],
+  ["Raft leaders","SELECT node_group_name, node_name, state, leader_name FROM bdr.group_raft_details ORDER BY 1, 2;","consensus per group",1],
+  ["Write leader of the group","SELECT node_group_name, write_lead, previous_write_lead FROM bdr.node_group_routing_summary;","where writes are routed",1],
+  ["PGD and Postgres version","SELECT bdr.bdr_version() AS pgd, version();","check progress of a patch or upgrade",1],
+  ["Wait until peers are caught up","SELECT bdr.wait_slot_confirm_lsn(NULL, NULL);","blocks until every peer confirmed our WAL",1]]],
+ ["Payments and collections (SQL)",[
+  ["Payments per type and status","SELECT kind, status, count(*) AS payments, sum(amount) AS amount FROM payments GROUP BY 1, 2 ORDER BY 1, 2;","",1],
+  ["Problems by reason code","SELECT reason_code, kind, count(*) FROM payments WHERE status IN ('failed','returned','rejected') GROUP BY 1, 2 ORDER BY 3 DESC;","what customers call about",1],
+  ["Row checksum","SELECT count(*) AS payments, sum(amount) AS checksum FROM payments;","run on two nodes: same result means in sync",1],
+  ["Latest changes","SELECT kind, counterparty, amount, status, updated_via, updated_at\nFROM payments ORDER BY updated_at DESC LIMIT 10;","who wrote last, and where",1],
+  ["Open issues and AI proposals","SELECT i.id, i.channel, i.subject, i.status, s.status AS ai_status, s.proposed_action\nFROM issues i LEFT JOIN ai_suggestions s ON s.issue_id = i.id ORDER BY i.created_at DESC LIMIT 20;","what is waiting for an agent's approval",1],
+  ["Who approved what","SELECT decided_by, status, proposed_action, decided_at FROM ai_suggestions WHERE status <> 'proposed' ORDER BY decided_at DESC;","the audit trail of AI suggestions",1],
+  ["Application writes per node","SELECT client AS app_node, count(*) FROM app_heartbeat WHERE ts > now() - interval '1 minute' GROUP BY 1;","the availability workload",1],
+  ["Return a payment (write)","UPDATE payments SET status = 'returned', reason_code = 'MD06', updated_at = now(), updated_via = 'sql-tab'\nWHERE id = (SELECT id FROM payments WHERE status = 'executed' ORDER BY id LIMIT 1)\nRETURNING kind, counterparty, amount, status;","then run Row checksum on another node",0]]],
+ ["Knowledge base and AIDB (SQL)",[
+  ["Retrieve resolutions (RAG)","SELECT * FROM aidb.retrieve_text('payments_kb', 'direct debit charged twice', 3);","pgvector similarity over the resolution table",1],
+  ["Models","SELECT name, provider FROM aidb.models;","embedding and chat models",1],
+  ["Knowledge bases","SELECT * FROM aidb.knowledge_bases;","the payments_kb definition",1],
+  ["Draft a reply (generate_text)","SELECT aidb.generate_text('chat_model', 'Write one sentence apologising for a duplicated direct debit.');","a plain call to the chat model",1]]],
+ ["Security and monitoring (SQL)",[
+  ["TDE status of this node","SELECT data_encryption_version, data_encryption_keylen FROM pg_control_init();","1 means the data directory is encrypted",1],
+  ["File behind the customers table","SELECT pg_relation_filepath('customers');","relative to the data directory",1],
+  ["Top 5 statements by mean time","SELECT left(query, 80) AS query, calls, round(mean_exec_time::numeric, 3) AS mean_ms FROM pg_stat_statements ORDER BY mean_exec_time DESC LIMIT 5;","pg_stat_statements",1],
+  ["Reset statistics (this node)","SELECT pg_stat_statements_reset();","",0]]],
+ ["Nodes, patching and upgrade",[
+  ["Add a node","scale add","joins the next spare site with pgd node setup (TDE, physical join)",0],
+  ["Remove the newest extra node","scale remove","hands over leadership if needed, then pgd node part and wipe",0],
+  ["Switch the write leader","pgd group group-1 set-leader {n2}","planned switchover inside group-1",0],
+  ["Rolling minor patch","patch","to the newest minor of the running major, one node at a time",0],
+  ["Rolling major upgrade 17 → 18","upgrade","one node at a time, pgd node upgrade",0]]]];
+function buildCatalog(){
+  $("#cat").innerHTML=CATALOG.map(([g,items],gi)=>`<h4>${g}</h4>`+items.map(([t,c,d,ro],i)=>`<button class="cmd" data-cat="${gi}.${i}"><b><span>${ESC(t)}</span><span class="tag ${ro?"":"w"}">${ro?"read":"changes"}</span></b><small>${ESC(d)}</small></button>`).join("")).join("");
+}
+async function runConsole(){
+  const text=$("#sqlbox").value; if(!text.trim())return;
+  const out=$("#out"); out.innerHTML='<div class="meta">Running…</div>'; $("#btnRun").disabled=true;
+  try{
+    const j=await send("/api/console",{text,target:$("#target").value});
+    const node=j.node?`${S.nodes[j.node].node_name} · `:"";
+    let h=`<div class="meta">${node}${j.ms} ms</div>`;
+    if(j.kind==="text")h+=`<pre class="term ${j.ok===false?"err":""}">${ESC(j.text)}</pre>`;
+    else h+=j.results.map(x=>x.columns.length?`<div class="tw"><table><thead><tr>${x.columns.map(c=>`<th>${ESC(c)}</th>`).join("")}</tr></thead><tbody>${x.rows.map(r=>`<tr>${r.map(v=>`<td>${v===null?'<span class="via">null</span>':ESC(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><div class="meta">${x.rows.length} row${x.rows.length==1?"":"s"}${x.truncated?" (first 500 shown)":""}</div>`:`<pre class="term">${ESC(x.status||"OK")}</pre>`).join("");
+    out.innerHTML=h;
+  }catch(e){out.innerHTML=`<pre class="term err">${ESC(e.message)}</pre>`}
+  $("#btnRun").disabled=false;
+}
+$("#btnRun").onclick=runConsole; $("#btnClear").onclick=()=>{$("#sqlbox").value="";$("#out").innerHTML=""};
+$("#sqlbox").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runConsole()}});
+buildCatalog();
+
+// ---- Chatbot and AIDB commands tabs ---------------------------------------------------------------
+const QUESTIONS=["How many payments are there?","How many payments failed or were returned?","How many direct debits per branch?"];
+const PRESETS={
+  "LM Studio (this Mac)":["openai_responses","http://localhost:1234/v1/responses","google/gemma-4-12b-qat"],
+  "Ollama (this Mac)":["openai_responses","http://localhost:11434/v1/responses","llama3.1"],
+  "OpenAI":["openai_responses","https://api.openai.com/v1/responses","gpt-5.1"],
+  "Anthropic":["anthropic_messages","","claude-sonnet-5"],
+  "Google Gemini":["gemini","","gemini-2.5-flash"],
+  "OpenRouter":["openrouter_chat","","openai/gpt-4o"],
+  "Other OpenAI-compatible (chat completions)":["openai_completions","http://localhost:8000/v1/chat/completions",""],
+  "Custom":null};
+let chatCfg=null;
+async function openChatSettings(){
+  chatCfg=await getJSON("/api/chat/settings"); const f=$("#chatcfg").elements;
+  $("#cfgProvider").innerHTML=Object.entries(chatCfg.providers).map(([k,v])=>`<option value="${ESC(k)}">${ESC(v)}</option>`).join("");
+  $("#cfgPreset").innerHTML=Object.keys(PRESETS).map(k=>`<option>${ESC(k)}</option>`).join("");
+  f.provider.value=chatCfg.provider; f.url.value=chatCfg.url; f.model.value=chatCfg.model; f.api_key.value="";
+  $("#cfgPreset").value=Object.keys(PRESETS).find(k=>PRESETS[k]&&PRESETS[k][0]===chatCfg.provider&&PRESETS[k][1]===chatCfg.url)||"Custom";
+  $("#cfgKeyHint").textContent=chatCfg.has_key?"(a key is saved; leave empty to keep it)":""; $("#cfgErr").textContent="";
+  $("#chatdlg").showModal();
+}
+$("#cfgPreset").onchange=e=>{const p=PRESETS[e.target.value]; if(!p)return; const f=$("#chatcfg").elements; f.provider.value=p[0]; f.url.value=p[1]; f.model.value=p[2]};
+$("#cfgCancel").onclick=()=>$("#chatdlg").close();
+$("#chatcfg").onsubmit=async e=>{
+  e.preventDefault(); const f=$("#chatcfg").elements, b=$("#cfgSave");
+  b.disabled=true; b.textContent="Connecting…"; $("#cfgErr").textContent="";
+  try{const j=await send("/api/chat/settings",{provider:f.provider.value,url:f.url.value,model:f.model.value,api_key:f.api_key.value});
+    $("#chatdlg").close(); loadChat(); say("bot",`Now using ${j.model} (${j.providers[j.provider]}).`);
+  }catch(err){$("#cfgErr").textContent=err.message+"\nThe previous model is still in use."}
+  b.disabled=false; b.textContent="Connect and save";
+};
+$("#chatSettings").onclick=openChatSettings;
+async function loadChat(){
+  $("#chips").innerHTML=((S&&S.questions)||QUESTIONS).map(q=>`<button class="ghost" type="button" data-q="${ESC(q)}">${ESC(q)}</button>`).join("");
+  try{const j=await getJSON("/api/chat/settings");
+    $("#chatStatus").textContent=j.state==="ready"?`Model ${j.model} · ${j.providers[j.provider]}${j.url?" · "+j.url:""}`:j.state==="unavailable"?"AIDB is not ready: "+j.detail:"Setting up AIDB…";
+  }catch(e){$("#chatStatus").textContent=""}
+}
+async function loadAidb(){
+  const j=await getJSON("/api/aidb/commands");
+  $("#aisteps").innerHTML=j.steps.map((st,i)=>`<div class="aistep"><button class="ghost cp" data-copy="${i}">Copy</button><h3>${ESC(st.title)}</h3>
+    <div class="where">${ESC(st.where)}</div><div class="hint">${ESC(st.note)}</div><pre>${ESC(st.sql)}</pre></div>`).join("");
+  $("#aisteps").dataset.sql=JSON.stringify(j.steps.map(st=>st.sql));
+}
+function say(cls,text,extra){const d=document.createElement("div");d.className="msg "+cls;d.textContent=text;
+  if(extra){const m=document.createElement("small");m.textContent=extra;d.append(m)} $("#chatlog").append(d);$("#chatlog").scrollTop=1e9;return d}
+async function ask(q){
+  q=q.trim(); if(!q)return; $("#chatq").value=""; say("me",q); const wait=say("bot","Thinking… (the model is writing and running the SQL)");
+  $("#chatgo").disabled=true;
+  try{const j=await send("/api/chat",{question:q}); wait.remove(); say("bot",j.answer,`${j.seconds}s · answered through ${S.nodes[j.node]?.node_name||"node "+j.node}`)}
+  catch(e){wait.remove();say("bot err",e.message)}
+  $("#chatgo").disabled=false; $("#chatq").focus();
+}
+$("#chatform").onsubmit=e=>{e.preventDefault();ask($("#chatq").value)};
+
+// ---- events ---------------------------------------------------------------------------------------
+function showTab(t){
+  curTab=t;
+  for(const n of["cluster","payments","issues","kb","monitor","security","patching","sql","chat","aidb"])$("#tab-"+n).style.display=n===t?"":"none";
+  $$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  try{localStorage.bkTab=t}catch(e){} history.replaceState(null,"","#"+t);
+  if(t==="payments")loadPayments(); if(t==="issues"){$("#detail").dataset.id="";loadIssues()} if(t==="kb")loadKb(); if(t==="monitor")loadMonitor(); if(t==="security")loadSecurity();
+  if(t==="patching")loadVersions(); if(t==="chat")loadChat(); if(t==="aidb")loadAidb();
+}
+function mapMax(on){
+  $("#mapcard").classList.toggle("max",on); document.body.style.overflow=on?"hidden":"";
+  $("#mapMax").textContent=on?"Close ✕":"Maximize ⤢"; $("#mapMax").setAttribute("aria-pressed",on);
+}
+$("#mapMax").onclick=()=>mapMax(!$("#mapcard").classList.contains("max"));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#mapcard").classList.contains("max"))mapMax(false)});
+document.addEventListener("change",async e=>{
+  const c=e.target.closest("[data-res]"); if(c){try{await send("/api/resolutions/"+c.dataset.res+"/active",{active:c.checked})}catch(err){toast(err.message);c.checked=!c.checked}}
+});
+document.addEventListener("click",async e=>{
+  const q=e.target.closest("[data-q]"); if(q)return ask(q.dataset.q);
+  const cp=e.target.closest("[data-copy]"); if(cp){try{navigator.clipboard.writeText(JSON.parse($("#aisteps").dataset.sql)[cp.dataset.copy]);cp.textContent="Copied"}catch(_){} return setTimeout(()=>cp.textContent="Copy",1200)}
+  const ir=e.target.closest("tr[data-issue]"); if(ir)return showIssue(ir.dataset.issue);
+  const b=e.target.closest("button"); if(!b)return;
+  if(b.dataset.tab)return showTab(b.dataset.tab);
+  if(b.dataset.multi)return multiDialog();
+  if(b.dataset.mc){const k=b.dataset.mc,i=multiPick.indexOf(k); if(i>=0)multiPick.splice(i,1); else if(multiPick.length<5)multiPick.push(k); return multiRender()}
+  if(b.id==="mcCancel")return $("#multidlg").close();
+  if(b.id==="mcCreate"){const code="multi:"+multiPick.join(","); $("#multidlg").close();
+    const lang=await chooseLang({code,title:"Create the multi-country network?",msg:`Three PGD nodes with TDE, one per country: ${multiPick.slice(0,3).map(k=>C[k].sites[0].city+" ("+C[k].name+")").join(", ")}.\nThis takes about two minutes.`});
+    if(lang)post("/api/country",{code,lang});return}
+  if(b.dataset.country){const c=C[b.dataset.country];
+    const lang=await chooseLang({code:c.code,title:`Create the ${c.name} network?`,msg:`Three PGD nodes with TDE, one per bank site: ${c.sites.slice(0,3).map(s=>s.city).join(", ")}.\nThis takes about two minutes.`});
+    if(lang)post("/api/country",{code:c.code,lang});return}
+  if(b.dataset.nact)return post("/api/node/"+b.dataset.nact,{node:b.dataset.n});
+  if(b.dataset.h!==undefined){branch=b.dataset.h;branchTabs();loadPayments();return}
+  if(b.id==="btnNew")return openNewPayment();
+  if(b.id==="btnIssue")return openIssueDialog();
+  if(b.dataset.addmsg){try{await send(`/api/issues/${b.dataset.addmsg}/messages`,{sender:$("#mWho").value,body:$("#mBody").value});showIssue(b.dataset.addmsg)}catch(err){issErr(err.message)}return}
+  if(b.dataset.close){try{await send(`/api/issues/${b.dataset.close}/resolve`,{agent:$("#agent").value});$("#detail").dataset.id="";await loadIssues();showIssue(b.dataset.close)}catch(err){issErr(err.message)}return}
+  if(b.dataset.suggest){const id=b.dataset.suggest; b.disabled=true; b.textContent="✨ Retrieving and drafting… (a local model can take 10-20 s)";
+    try{await send(`/api/issues/${id}/suggest`,{});showIssue(id);loadIssues()}catch(err){b.disabled=false;b.textContent="✨ Suggest a resolution (AI)";issErr(err.message)}return}
+  if(b.dataset.decide){const ap=b.dataset.decide==="approve";
+    try{const r=await send(`/api/suggestions/${b.dataset.sid}/${b.dataset.decide}`,{agent:$("#agent").value,reply:$("#sReply").value});
+      if(ap)await popup({title:"Approved and applied",alertOnly:true,ok:"Close",msg:`${r.note||"Reply sent."}\nIssue ${r.issue_status}. Committed on ${S.nodes[r.served_by].node_name}.`});
+      showIssue(openIssue);loadIssues()}catch(err){issErr(err.message)}return}
+  const it=b.dataset.cat&&CATALOG[b.dataset.cat.split(".")[0]][1][b.dataset.cat.split(".")[1]];
+  if(it){$("#sqlbox").value=it[1].replace(/\{n(\d)\}/g,(_,i)=>(S.nodes[i]||{}).node_name||"node");$("#sqlbox").focus();if(it[3])runConsole()}
+});
+$("#btnCountry").onclick=async()=>{if(await popup({title:"Change the country or the language?",msg:"The current cluster and all its data are removed. You then choose a country and a language (the data is created in that language) and a new cluster is created.",ok:"Remove and choose again",danger:true}))post("/api/country/reset")};
+$("#langPill").onclick=()=>$("#btnCountry").click();
+$("#btnStartOver").onclick=()=>post("/api/country/reset");
+$("#clientNode").onchange=e=>post("/api/client",{node:e.target.value}).then(loadPayments);
+$("#btnAdd").onclick=()=>post("/api/scale/add");
+$("#btnRemove").onclick=async()=>{
+  const n=[...extras()].reverse().find(x=>x.status==="up");
+  if(n&&await popup({title:`Remove ${n.node_name}?`,msg:`${n.city} is parted from the cluster and its local data is wiped.\nThe other nodes keep all the data.`,ok:"Remove node",danger:true}))post("/api/scale/remove",{node:n.id})};
+
+// ---- poll -----------------------------------------------------------------------------------------
+let lastServing=null, lastPay=0, lastMon=0, lastSec=0, lastVer=0, lastIss=0;
+async function poll(){
+  try{
+    S=await getJSON("/api/state"); await ensureCountry();
+    overlay(); header(); drawMap(); sites(); addRemove(); renderOps(); stats(); filterSelects();
+    branchTabs(); fillNodeSelect($("#target"),"Automatic: the app's site, with failover"); fillNodeSelect($("#monNode")); fillNodeSelect($("#secNode"));
+    if(S.op.status!==lastOpStatus){ lastOpStatus=S.op.status; if(S.ready)loadVersions() }
+    const now=Date.now();
+    if(S.serving!==lastServing||now-lastPay>5000){lastServing=S.serving;lastPay=now;if(!$("#dlg").open)loadPayments()}
+    if(now-lastIss>5000){lastIss=now;if(!$("#issuedlg").open&&!document.activeElement.matches("#detail input,#detail textarea"))loadIssues()}
+    if(now-lastMon>3000){lastMon=now;loadMonitor()}
+    if(now-lastSec>4000){lastSec=now;loadSecurity()}
+    if(now-lastVer>6000&&S.op.status==="running"){lastVer=now;loadVersions()}
+  }catch(e){}
+}
+(async()=>{
+  C=await getJSON("/countries.json"); try{LANGS=await getJSON("/api/languages")}catch(e){} buildPicker();
+  await poll(); try{showTab(["payments","issues","kb","monitor","security","patching","sql","chat","aidb"].find(t=>(location.hash||"#"+localStorage.bkTab)==="#"+t)||"cluster")}catch(e){}
+  setInterval(poll,1000);
+})();
+</script>
+</body>
+</html>
