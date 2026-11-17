@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # docker-node-aidb.sh - add `aidb` to shared_preload_libraries on a node that was created before AIDB was part of the
-# image, then restart Postgres. 01-enable-aidb.sh installs the package as root first and runs this as the postgres user.
+# image, then restart Postgres. the app installs the package as root first and runs this as the postgres user.
 set -eu
 . /var/lib/postgresql/docker-pgd-lib.sh
 NAME="$(node_name)"

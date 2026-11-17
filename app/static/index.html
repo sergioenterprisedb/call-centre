@@ -915,7 +915,8 @@ const CATALOG=[
   ["Application writes per node","SELECT client AS app_node, count(*) FROM app_heartbeat WHERE ts > now() - interval '1 minute' GROUP BY 1;","the availability workload",1],
   ["Return a payment (write)","UPDATE payments SET status = 'returned', reason_code = 'MD06', updated_at = now(), updated_via = 'sql-tab'\nWHERE id = (SELECT id FROM payments WHERE status = 'executed' ORDER BY id LIMIT 1)\nRETURNING kind, counterparty, amount, status;","then run Row checksum on another node",0]]],
  ["Knowledge base and AIDB (SQL)",[
-  ["Retrieve resolutions (RAG)","SELECT * FROM aidb.retrieve_text('payments_kb', 'direct debit charged twice', 3);","pgvector similarity over the resolution table",1],
+  ["Retrieve resolutions (RAG)","SELECT * FROM aidb.retrieve_text('public.pipeline_payments_kb', 'direct debit charged twice', 3);","pgvector similarity over the resolution table",1],
+  ["Search payments (RAG)","SELECT * FROM aidb.retrieve_text('public.pipeline_payment_kb', 'returned direct debit', 5);","semantic search over every payment, new ones included",1],
   ["Models","SELECT name, provider FROM aidb.models;","embedding and chat models",1],
   ["Knowledge bases","SELECT * FROM aidb.knowledge_bases;","the payments_kb definition",1],
   ["Draft a reply (generate_text)","SELECT aidb.generate_text('chat_model', 'Write one sentence apologising for a duplicated direct debit.');","a plain call to the chat model",1]]],

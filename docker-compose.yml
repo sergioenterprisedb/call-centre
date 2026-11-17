@@ -48,12 +48,13 @@ services:
       EMBED_MODEL: ${EMBED_MODEL:-text-embedding-nomic-embed-text-v1.5}
       EMBED_URL: ${EMBED_URL:-http://host.docker.internal:1234/v1/embeddings}
       # Used instead of EMBED_MODEL for Morocco (Darija, Arabic, French) and for any non-English data language
-      EMBED_MODEL_MULTI: ${EMBED_MODEL_MULTI:-text-embedding-bge-m3}
+      EMBED_MODEL_MULTI: ${EMBED_MODEL_MULTI:-BAAI/bge-m3}
       AUTO_LANG: ${LANGUAGE:-}
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock   # Stop/Start node, scaling, patching run docker kill/start/exec
-      - appstate:/state                             # remembers the chosen country across app restarts
+      - ./node/docker-node-aidb.sh:/app/docker-node-aidb.sh:ro   # copied into nodes created before AIDB was in the image
+      - appstate:/state                            # remembers the chosen country across app restarts
     depends_on: [host-1, host-2, host-3, host-4, host-5]
     restart: unless-stopped
 

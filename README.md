@@ -27,7 +27,7 @@ single-page UI.
 ## Run it
 
 ```bash
-chmod +x 00-provision.sh 01-enable-aidb.sh 99-deprovision.sh prerequisites.sh
+chmod +x 00-provision.sh 99-deprovision.sh prerequisites.sh
 ./00-provision.sh          # checks the token, picks a free port from 8080, builds, starts, waits for the app
 ./99-deprovision.sh -y     # removes containers, node volumes and .env/.state (--purge also removes the images)
 ```
@@ -78,9 +78,19 @@ embedding model (default `text-embedding-nomic-embed-text-v1.5`). The **Settings
 model to any other model server: presets for LM Studio, Ollama, OpenAI, Anthropic, Gemini and OpenRouter, or any OpenAI-compatible
 URL, with an optional API key (kept in the `appstate` volume, mode 600, sent only over HTTPS). The embedding model is set with
 `EMBED_MODEL` and `EMBED_URL`. The node image installs `edb-postgresextended-17-aidb` and preloads `aidb`; when the cluster is
-ready the app creates pgvector and AIDB, registers the AIDB tables with PGD (`aidb.bdr_setup()`), the embedding and chat models, the
-`payments_kb` knowledge base over `kb_articles` and the `payments_chatbot` agent, which PGD replicates to every site. A cluster
-created before this feature needs `./01-enable-aidb.sh` once and then `docker compose restart app`. AIDB sends plain HTTP only to IP
+ready the app does all of this by itself, in order, and repeats it (up to 6 times, 20 s apart) until it is complete:
+
+1. installs and preloads AIDB on nodes created before it was in the image (one restart per node),
+2. `CREATE EXTENSION vector` and `aidb`, then `aidb.bdr_setup()` so PGD replicates AIDB's catalog,
+3. `embed_model` (embeddings) and `chat_model` with `aidb.create_model(..., validate => false)`, so start-up does not depend on the
+   model server having the model loaded,
+4. two knowledge bases, built with `aidb.create_pipeline` (AIDB 7 removed `create_table_knowledge_base`) in `Live` mode and filled
+   with `aidb.run_pipeline`: `payments_kb` over `kb_articles` (the resolution table) and `payment_kb` over `payment_docs`, one text
+   per payment kept in step by a trigger on `payments`, so every existing and every new payment is searchable (a new one after
+   about 30 s). Search them with `aidb.retrieve_text('public.pipeline_payment_kb', 'returned direct debit', 5)`,
+5. the `payments_chatbot` agent.
+
+Everything is replicated by PGD to every site. Nothing has to be run by hand, not even on a cluster created before AIDB. AIDB sends plain HTTP only to IP
 addresses and with `aidb.allow_insecure_egress = on`, so the app resolves `localhost` and `host.docker.internal` to the Mac's IP.
 
 If the embedding or chat model is unreachable the app keeps working: retrieval falls back to keyword search and the draft to a
@@ -100,7 +110,7 @@ names, month names, approval notes and the language the AI writes the reply in.
 | Italy | Italian, English |
 | any other country, multi-country network | English |
 
-Morocco, or any non-English language, creates the embedding model with `EMBED_MODEL_MULTI` (default `text-embedding-bge-m3`, load
+Morocco, or any non-English language, creates the embedding model with `EMBED_MODEL_MULTI` (default `BAAI/bge-m3`, load
 it in LM Studio) instead of `EMBED_MODEL`, so Darija, Arabic and French share one vector space. Each non-English resolution also
 stores its English symptom for retrieval. The keyword fallback uses the Postgres text search configuration of the language
 (`simple` for Arabic and Darija). The language is fixed when the cluster is created: **Change country** to pick another.
@@ -110,7 +120,7 @@ Translations live in `app/i18n.py`.
 ## How it works
 
 ```
-00-provision.sh / 01-enable-aidb.sh / 99-deprovision.sh / prerequisites.sh
+00-provision.sh / 99-deprovision.sh / prerequisites.sh
 docker-compose.yml     5 identical node containers (3 become the cluster, 2 are spares) and the app
 node/                  PGD image (Postgres Extended 17 and 18 side by side) and the init/join/part/reset/upgrade/minor scripts
 app/server.py          Python backend (stdlib HTTP + psycopg): country setup, failover, Docker control, payments, issues, RAG, approvals
@@ -132,10 +142,9 @@ tools/build_countries.py   regenerates countries.json and world.json from Natura
 
 ## Limits
 
-- **Not yet run.** The code was written without being able to run Docker in the authoring session, so the first build is untested.
-- The AIDB knowledge-base calls (`aidb.create_table_knowledge_base`, `aidb.retrieve_text`, the `embeddings` provider and
-  `aidb.embeddings_config`) were written from memory of the AIDB API, not checked against the installed version. Compare with
-  `\df aidb.*` and the AIDB docs; `build_steps()` and `kb_search()` in `server.py` are the only places to adjust.
+- The AIDB calls were checked against AIDB 7.9 (`create_pipeline`, `knowledge_base_config`, `run_pipeline`, `retrieve_text`). On
+  another AIDB version compare with `\df aidb.*`; `build_steps()` and `kb_search()` in `server.py` are the only places to adjust.
+- The embedding and chat models must be loaded in the model server (LM Studio) for embeddings and replies to be produced.
 - Resolution texts mention a few European conventions (13-month refund window, 14:00 cut-off); edit them in the Resolution table
   tab for another market. Only Morocco, Spain, France and Italy have translated data (see Languages); the other countries are English.
 - The interface labels (tabs, buttons) are English in every language; only the data, the AI replies and the chatbot suggestions change.
