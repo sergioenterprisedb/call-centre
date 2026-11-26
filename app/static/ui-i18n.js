@@ -15,12 +15,16 @@
     ["Patching", "Parcheo", "Correctifs", "Patching", "التحديثات", "التحديثات"],
     ["SQL & PGD commands", "SQL y comandos PGD", "SQL et commandes PGD", "SQL e comandi PGD", "SQL وأوامر PGD", "SQL وأوامر PGD"],
     ["Chatbot", "Chatbot", "Chatbot", "Chatbot", "روبوت الدردشة", "الشات بوت"],
+    ["Use cases", "Casos de uso", "Cas d'usage", "Casi d'uso", "حالات الاستخدام", "حالات الاستخدام"],
     ["AIDB commands", "Comandos AIDB", "Commandes AIDB", "Comandi AIDB", "أوامر AIDB", "أوامر AIDB"],
     // header
     ["The application is running at", "La aplicación se ejecuta en", "L'application s'exécute à", "L'applicazione è in esecuzione a", "التطبيق يعمل في", "التطبيق خدام فـ"],
     ["Change country", "Cambiar país", "Changer de pays", "Cambia paese", "تغيير البلد", "بدّل البلاد"],
     ["Maximize ⤢", "Maximizar ⤢", "Agrandir ⤢", "Ingrandisci ⤢", "تكبير ⤢", "كبّر ⤢"],
     ["Close ✕", "Cerrar ✕", "Fermer ✕", "Chiudi ✕", "إغلاق ✕", "سد ✕"],
+    ["Zoom in", "Acercar", "Zoom avant", "Ingrandisci", "تكبير", "كبّر"],
+    ["Zoom out", "Alejar", "Zoom arrière", "Riduci", "تصغير", "صغّر"],
+    ["Reset zoom", "Restablecer zoom", "Réinitialiser le zoom", "Reimposta zoom", "إعادة ضبط التكبير", "رجّع الزوم"],
     // cluster
     ["Bank sites & replication", "Sedes del banco y replicación", "Sites bancaires et réplication", "Sedi della banca e replica", "مواقع البنك والتكرار", "فروع البنك والنسخ"],
     ["bidirectional replication", "replicación bidireccional", "réplication bidirectionnelle", "replica bidirezionale", "تكرار ثنائي الاتجاه", "نسخ فالاتجاهين"],

@@ -11,10 +11,6 @@ from the **issue resolution table**; **the AI only proposes, nothing is sent or 
 Everything runs against the real cluster in Docker Compose; the only simulated parts are the fictional customers and the outage,
 which is a real `docker kill`.
 
-Built from the `health-technology-company` demo: same node image, PGD bootstrap, failover, map, Monitoring, Security, Patching, SQL
-console and Chatbot tabs; patients are replaced by customers, accounts, payments, mandates and issues, and the AIDB chatbot gets a
-RAG flow next to it.
-
 It uses: Compose, one PGD node image, a stdlib Python backend that drives the node containers through the Docker socket, and a
 single-page UI.
 
@@ -32,14 +28,6 @@ chmod +x 00-provision.sh 99-deprovision.sh prerequisites.sh
 ./99-deprovision.sh -y     # removes containers, node volumes and .env/.state (--purge also removes the images)
 ```
 
-The map data is shared with the health demo; copy it once (it is too large to keep in two places by hand):
-
-```bash
-H=~/edb/github/health-technology-company
-cp $H/app/static/countries.json $H/app/static/world.json app/static/
-mkdir -p tools docs && cp $H/tools/build_countries.py tools/
-```
-
 Without `countries.json` the app still offers all the same countries (the sites, name pools, phone prefixes and ID labels are
 built into `server.py`), only the map outlines are missing and the sites are drawn on a plain grid. The copied file keeps the
 health demo's hospital names in the sites; the app ignores them and calls each site "<city> branch".
@@ -49,6 +37,27 @@ Open the URL it prints and **pick a country**. The app creates the cluster for i
 starts again with another. `00-provision.sh` reads the EDB token from `$HOME/.tokens/edb_subscription_token` (override with
 `EDB_TOKEN_FILE`) and checks the `enterprise` and `postgres_distributed` repositories accept it. The UI binds to `127.0.0.1` only
 because it has no login and controls the Docker daemon.
+
+### Command line access
+
+The app container is `bk-app`; the database nodes are `bk-host-1` to `bk-host-5`. Run these on the host.
+
+```bash
+docker exec -it bk-app bash        # shell inside the app container
+docker logs -f bk-app              # app log (AIDB setup, errors)
+
+# psql on a node (bk-host-2, bk-host-3 for the other sites); password: secret, or PG_PASSWORD
+docker exec -it -u postgres -e PGPASSWORD=secret bk-host-1 psql -U postgres -d pgddb
+docker exec -u postgres -e PGPASSWORD=secret bk-host-1 psql -U postgres -d pgddb -c "select * from aidb.pipeline_registry"
+
+docker exec -it -u postgres bk-host-1 pgd nodes list     # PGD CLI
+
+docker compose ps                          # from the repo directory
+docker compose up -d --build app           # rebuild and restart the app
+docker compose restart app
+
+curl localhost:8080/api/payments           # the API, on WEB_PORT (default 8080)
+```
 
 ## What the demo shows
 
@@ -110,7 +119,7 @@ names, month names, approval notes and the language the AI writes the reply in.
 | Italy | Italian, English |
 | any other country, multi-country network | English |
 
-Morocco, or any non-English language, creates the embedding model with `EMBED_MODEL_MULTI` (default `BAAI/bge-m3`, load
+Morocco, or any non-English language, creates the embedding model with `EMBED_MODEL_MULTI` (default `text-embedding-baai-bge-m3-568m`, load
 it in LM Studio) instead of `EMBED_MODEL`, so Darija, Arabic and French share one vector space. Each non-English resolution also
 stores its English symptom for retrieval. The keyword fallback uses the Postgres text search configuration of the language
 (`simple` for Arabic and Darija). The language is fixed when the cluster is created: **Change country** to pick another.

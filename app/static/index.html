@@ -113,6 +113,13 @@ button.ai{background:var(--ai)} button.ai:hover:not(:disabled){background:#563bb
 .tools input,.tools select,.row select{border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff}
 .tools input{min-width:220px}
 .tab{background:var(--frost);color:var(--coal)} .tab.on{background:var(--coal);color:#fff}
+.uc{display:flex;gap:14px;align-items:flex-start;padding:14px 4px;border-bottom:1px solid var(--frost)}
+.uc input{width:20px;height:20px;margin-top:2px;accent-color:var(--coal);flex:none;cursor:pointer}
+.uc h3{margin:0 0 3px;font-size:15px;color:var(--coal)} .uc p{margin:0;color:var(--slate);font-size:13px} .uc .go{margin-left:auto;flex:none}
+.uc.done h3{text-decoration:line-through;text-decoration-color:var(--gold)}
+.congrats{margin-top:16px;padding:18px 20px;border-radius:10px;background:var(--coal);color:#fff;font-size:15px}
+.congrats b{display:block;font-size:20px;color:var(--gold);margin-bottom:4px}
+nav button.end{margin-left:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--slate);border-bottom:2px solid var(--coal);padding:6px 8px;position:sticky;top:0;background:#fff}
 th.n,td.n{text-align:right}
@@ -255,12 +262,12 @@ html[dir=rtl] nav button,html[dir=rtl] .kpi{text-align:right}
   <button data-tab="issues">Call centre</button><button data-tab="kb">Resolution table</button>
   <button data-tab="monitor">Monitoring</button><button data-tab="security">Security (TDE)</button>
   <button data-tab="patching">Patching</button><button data-tab="sql">SQL &amp; PGD commands</button>
-  <button data-tab="chat">Chatbot</button><button data-tab="aidb">AIDB commands</button>
+  <button data-tab="chat">Chatbot</button><button data-tab="aidb">AIDB commands</button><button data-tab="usecases" class="end">Use cases</button>
 </nav>
 
 <main id="tab-cluster">
   <section class="card" id="mapcard">
-    <div class="maphead"><b id="mapTitle">Bank sites &amp; replication</b><span style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">in sync</span><button class="ghost" id="mapMax" aria-pressed="false" title="Maximize the map (Esc to close)" style="padding:3px 10px;font-size:12px">Maximize ⤢</button></span></div>
+    <div class="maphead"><b id="mapTitle">Bank sites &amp; replication</b><span style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">in sync</span><button class="ghost" id="zoomIn" title="Zoom in" aria-label="Zoom in" style="padding:3px 10px;font-size:12px">+</button><button class="ghost" id="zoomOut" title="Zoom out" aria-label="Zoom out" style="padding:3px 10px;font-size:12px">−</button><button class="ghost" id="zoomReset" title="Reset zoom" aria-label="Reset zoom" style="padding:3px 10px;font-size:12px">⟲</button><button class="ghost" id="mapMax" aria-pressed="false" title="Maximize the map (Esc to close)" style="padding:3px 10px;font-size:12px">Maximize ⤢</button></span></div>
     <svg id="map" viewBox="0 0 560 700" role="img" aria-label="Map of the bank sites"></svg>
     <div class="legend">
       <span><i class="grn"></i>bidirectional replication</span>
@@ -361,6 +368,15 @@ html[dir=rtl] nav button,html[dir=rtl] .kpi{text-align:right}
     <p class="hint">Reads the first customer through SQL, then searches the node's data files on disk for the same name, and does the same on a throw-away Postgres without TDE.</p>
     <div class="row"><select id="secNode"></select><button class="go" id="btnInspect">Inspect the disk</button></div>
     <div id="inspect"></div>
+  </section>
+</main>
+
+<main id="tab-usecases" class="one" style="display:none">
+  <section class="card">
+    <h2>Use cases <span class="via">tick each one once you have shown it to the customer</span></h2>
+    <div id="ucList"></div>
+    <div class="row" style="margin-top:12px;align-items:center"><span class="via" id="ucProg"></span><button class="ghost" id="ucReset" style="margin-left:auto">Reset</button></div>
+    <div class="congrats" id="ucDone" hidden><b>Congratulations! 🏆</b>You have covered every use case: high availability, security, sovereignty, obsolescence management, sovereign AI and monitoring. Thank you for your time.</div>
   </section>
 </main>
 
@@ -539,13 +555,23 @@ const vcmp=(a,b)=>{const x=vnum(a),y=vnum(b);for(let i=0;i<3;i++){const d=(x[i]|
 
 // ---- map ------------------------------------------------------------------------------------------
 function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e}
+let zoom={k:1,cx:0,cy:0};
+function applyZoom(){
+  if(!geo)return;
+  const {W,H}=geo, k=zoom.k=Math.min(6,Math.max(1,zoom.k)), w=W/k, h=H/k;
+  const x=zoom.cx=Math.min(W-w/2,Math.max(w/2,zoom.cx)), y=zoom.cy=Math.min(H-h/2,Math.max(h/2,zoom.cy));
+  $("#map").setAttribute("viewBox",`${(x-w/2).toFixed(1)} ${(y-h/2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
+  $("#zoomIn").disabled=k>=6; $("#zoomOut").disabled=$("#zoomReset").disabled=k<=1;
+  $("#map").style.cursor=k>1?"grab":"";
+}
+function zoomBy(f){zoom.k*=f; applyZoom()}
 function buildMap(){
   const c=country(), m=$("#map"); m.innerHTML=""; mapCountry=S.country; if(!c)return;
   const [lon0,lat0,lon1,lat1]=c.view, cosf=Math.cos((lat0+lat1)/2*Math.PI/180);
   const K=Math.min(560/((lon1-lon0)*cosf),740/(lat1-lat0)), W=(lon1-lon0)*cosf*K, H=(lat1-lat0)*K;
   const P=(lon,lat)=>[(lon-lon0)*cosf*K,(lat1-lat)*K];
   geo={P,W,H,K};
-  m.setAttribute("viewBox",`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+  zoom={k:1,cx:W/2,cy:H/2}; applyZoom();
   const path=rings=>(rings||[]).map(r=>"M"+r.map(p=>P(p[0],p[1]).map(v=>v.toFixed(1)).join(",")).join("L")+"Z").join("");
   const span=lon1-lon0, step=span>150?30:span>70?10:span>35?5:span>8?2:1;
   for(let lon=Math.ceil(lon0/step)*step;lon<=lon1;lon+=step){const[x]=P(lon,0);el("line",{x1:x,y1:0,x2:x,y2:H,class:"grat"},m)}
@@ -1006,10 +1032,26 @@ async function ask(q){
 }
 $("#chatform").onsubmit=e=>{e.preventDefault();ask($("#chatq").value)};
 
+// ---- use cases tab --------------------------------------------------------------------------------
+const UC=[["ha","High Availability","with EDB Postgres Distributed","cluster"],["sec","Security","with TDE activated","security"],
+  ["sov","Sovereignty","everything is running in local infrastructure","cluster"],["obs","Obsolescence management","upgrades of the Postgres platform","patching"],
+  ["ai","Sovereign AI","with local models","chat"],
+  ["mon","Monitoring","with pg_stat_statements basic monitoring","monitor"]];
+let ucDone={}; try{ucDone=JSON.parse(localStorage.bkUseCases||"{}")}catch(e){}
+if(Array.isArray(ucDone))ucDone=Object.fromEntries(ucDone.map(k=>[k,true]));
+function renderUseCases(){
+  $("#ucList").innerHTML=UC.map(([k,t,d,tab])=>`<div class="uc${ucDone[k]?" done":""}"><input type="checkbox" id="uc-${k}" data-uc="${k}"${ucDone[k]?" checked":""}><div><h3><label for="uc-${k}" style="cursor:pointer;text-transform:none;letter-spacing:0;font-size:15px;color:inherit">${ESC(t)}</label></h3><p>${ESC(d)}</p></div><button class="ghost go" data-tab="${tab}">Show me</button></div>`).join("");
+  const n=UC.filter(u=>ucDone[u[0]]).length;
+  $("#ucProg").textContent=n+" of "+UC.length+" use cases shown"; $("#ucDone").hidden=n<UC.length;
+}
+function ucSave(){try{localStorage.bkUseCases=JSON.stringify(ucDone)}catch(e){}}
+renderUseCases();
+$("#ucReset").onclick=()=>{ucDone={}; ucSave(); renderUseCases()};
+
 // ---- events ---------------------------------------------------------------------------------------
 function showTab(t){
   curTab=t;
-  for(const n of["cluster","payments","issues","kb","monitor","security","patching","sql","chat","aidb"])$("#tab-"+n).style.display=n===t?"":"none";
+  for(const n of["cluster","payments","issues","kb","monitor","security","patching","sql","chat","aidb","usecases"])$("#tab-"+n).style.display=n===t?"":"none";
   $$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   try{localStorage.bkTab=t}catch(e){} history.replaceState(null,"","#"+t);
   if(t==="payments")loadPayments(); if(t==="issues"){$("#detail").dataset.id="";loadIssues()} if(t==="kb")loadKb(); if(t==="monitor")loadMonitor(); if(t==="security")loadSecurity();
@@ -1020,8 +1062,20 @@ function mapMax(on){
   $("#mapMax").textContent=on?"Close ✕":"Maximize ⤢"; $("#mapMax").setAttribute("aria-pressed",on);
 }
 $("#mapMax").onclick=()=>mapMax(!$("#mapcard").classList.contains("max"));
+$("#zoomIn").onclick=()=>zoomBy(1.5);
+$("#zoomOut").onclick=()=>zoomBy(1/1.5);
+$("#zoomReset").onclick=()=>{zoom={k:1,cx:geo.W/2,cy:geo.H/2}; applyZoom()};
+$("#map").addEventListener("pointerdown",e=>{
+  if(zoom.k<=1)return;
+  const m=$("#map"), r=m.getBoundingClientRect(), s=geo.W/zoom.k/r.width; let lx=e.clientX, ly=e.clientY;
+  m.setPointerCapture(e.pointerId); m.style.cursor="grabbing";
+  const move=ev=>{zoom.cx-=(ev.clientX-lx)*s; zoom.cy-=(ev.clientY-ly)*s; lx=ev.clientX; ly=ev.clientY; applyZoom()};
+  const up=()=>{m.removeEventListener("pointermove",move); m.removeEventListener("pointerup",up); m.removeEventListener("pointercancel",up); applyZoom()};
+  m.addEventListener("pointermove",move); m.addEventListener("pointerup",up); m.addEventListener("pointercancel",up);
+});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#mapcard").classList.contains("max"))mapMax(false)});
 document.addEventListener("change",async e=>{
+  const u=e.target.closest("[data-uc]"); if(u){ucDone[u.dataset.uc]=u.checked; ucSave(); return renderUseCases()}
   const c=e.target.closest("[data-res]"); if(c){try{await send("/api/resolutions/"+c.dataset.res+"/active",{active:c.checked})}catch(err){toast(err.message);c.checked=!c.checked}}
 });
 document.addEventListener("click",async e=>{
@@ -1081,7 +1135,7 @@ async function poll(){
 }
 (async()=>{
   C=await getJSON("/countries.json"); try{LANGS=await getJSON("/api/languages")}catch(e){} buildPicker();
-  await poll(); try{showTab(["payments","issues","kb","monitor","security","patching","sql","chat","aidb"].find(t=>(location.hash||"#"+localStorage.bkTab)==="#"+t)||"cluster")}catch(e){}
+  await poll(); try{showTab(["payments","issues","kb","monitor","security","patching","sql","chat","aidb","usecases"].find(t=>(location.hash||"#"+localStorage.bkTab)==="#"+t)||"cluster")}catch(e){}
   setInterval(poll,1000);
 })();
 </script>

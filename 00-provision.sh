@@ -8,12 +8,15 @@
 #   WEB_PORT=9000 ./00-provision.sh    # force a port (otherwise the first free one from 8080)
 #   PGE17_VERSION=17.10-1.bookworm ./00-provision.sh   # start from another 17.x minor (see the Patching tab)
 #   LLM_MODEL=... LLM_URL=... EMBED_MODEL=... EMBED_URL=... ./00-provision.sh   # other model server (default: LM Studio on the Mac)
+#   KUBECONFIG=~/.kube/other ./00-provision.sh   # optional: kubeconfig of the Kubernetes cluster (default: ~/.kube/config)
 #
 # Records what it created in .state/ and .env so 99-deprovision.sh removes exactly that.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 . ./prerequisites.sh docker token   # exports EDB_SUBSCRIPTION_TOKEN, fails if missing or rejected
+
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"   # kubectl/helm access to the Kubernetes cluster
 
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 port_free() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }

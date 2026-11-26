@@ -72,8 +72,8 @@ _C = {
            [("London", -0.13, 51.51), ("Manchester", -2.24, 53.48), ("Edinburgh", -3.19, 55.95), ("Birmingham", -1.90, 52.49), ("Cardiff", -3.18, 51.48)],
            "Olivia Oliver Amelia George Isla Harry Ava Jack Emily Noah Grace Charlie",
            "Taylor Davies Evans Thomas Roberts Walker Wright Robinson Thompson Hughes Edwards Green"),
-    "ma": ("Morocco", "🇲🇦", (-13.5, 27.6, -0.5, 36.2), "+212 6", "CIN",
-           [("Casablanca", -7.59, 33.57), ("Rabat", -6.84, 34.02), ("Marrakech", -8.00, 31.63), ("Tangier", -5.80, 35.76), ("Fez", -5.00, 34.03)],
+    "ma": ("Morocco", "🇲🇦", (-17.5, 21.0, -0.5, 36.2), "+212 6", "CIN",
+           [("Casablanca", -7.59, 33.57), ("Rabat", -6.84, 34.02), ("Marrakech", -8.00, 31.63), ("Tangier", -5.80, 35.76), ("Dakhla", -15.96, 23.68)],
            "Yasmine Youssef Salma Amine Imane Karim Nadia Omar Hajar Bilal Sara Rachid",
            "El-Idrissi Benali Haddad Mansouri Bennani Alaoui Tazi Chraibi Fassi Lahlou Berrada Saidi"),
     "nl": ("Netherlands", "🇳🇱", (3.0, 50.6, 7.5, 53.7), "+31 6", "BSN",
@@ -1143,7 +1143,7 @@ PKB = "payment_kb"  # knowledge base over every payment (payment_docs)
 EMBED = {"model": os.environ.get("EMBED_MODEL", "text-embedding-nomic-embed-text-v1.5"),
          "url": os.environ.get("EMBED_URL", "http://host.docker.internal:1234/v1/embeddings"),
          # Morocco (Darija, Arabic, French) and every non-English data language: nomic-embed is English-centred, so use a multilingual model
-         "multi": os.environ.get("EMBED_MODEL_MULTI", "BAAI/bge-m3")}
+         "multi": os.environ.get("EMBED_MODEL_MULTI", "text-embedding-baai-bge-m3-568m")}
 
 
 def embed_model():

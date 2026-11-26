@@ -12,10 +12,12 @@ RUN curl -1sLf "https://downloads.enterprisedb.com/${EDB_SUBSCRIPTION_TOKEN}/pos
 # has a real minor update to roll out (17.x -> newest 17.y, same binaries path). Postgres 18 is installed
 # next to it: the major upgrade runs `pgd node upgrade` (a pg_upgrade wrapper), which needs both binary sets.
 ARG PGE17_VERSION="17.11-2.bookworm"
+# PGD 6.5.1 requires Postgres Extended >= 17.12 (the newest 17.x), which would leave no minor to patch to, so PGD stays on 6.5.0.
+ARG PGD_VERSION="4:6.5.0-1.bookworm"
 RUN apt-get update -y && apt-get install -y \
       edb-postgresextended-17=0:${PGE17_VERSION} edb-postgresextended-client-17=0:${PGE17_VERSION} edb-postgresextended-libpq5-17=0:${PGE17_VERSION} \
-      edb-pgd6-expanded-pgextended17 \
-      edb-postgresextended-18 edb-pgd6-expanded-pgextended18
+      edb-pgd6-expanded-pgextended17=${PGD_VERSION} \
+      edb-postgresextended-18 edb-pgd6-expanded-pgextended18=${PGD_VERSION}
 # AIDB (models, knowledge bases and agents inside Postgres) for both majors; it pulls pgvector in. Loaded through shared_preload_libraries.
 RUN apt-get install -y edb-postgresextended-17-aidb edb-postgresextended-18-aidb
 # jq, ping and openssl (TDE key wrapping); iproute2 for latency experiments; procps for `ps`
