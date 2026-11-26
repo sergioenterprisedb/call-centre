@@ -58,7 +58,7 @@ C = {
                ("Cardiff", -3.18, 51.48, "Cardiff General Hospital")],
         first=["Olivia", "Oliver", "Amelia", "George", "Isla", "Harry", "Ava", "Jack", "Emily", "Noah", "Grace", "Charlie"],
         last=["Taylor", "Davies", "Evans", "Thomas", "Roberts", "Walker", "Wright", "Robinson", "Thompson", "Hughes", "Edwards", "Green"]),
-    "ma": dict(admin="Morocco", name="Morocco", flag="🇲🇦", view=(-17.5, 21.0, -0.5, 36.2), phone="+212 6", nid="CIN",
+    "ma": dict(admin=["Morocco", "Western Sahara"], name="Morocco", flag="🇲🇦", view=(-17.5, 20.5, -0.5, 36.2), phone="+212 6", nid="CIN",
         sites=[("Casablanca", -7.59, 33.57, "Hôpital Général de Casablanca"), ("Rabat", -6.84, 34.02, "Hôpital Général de Rabat"),
                ("Marrakech", -8.00, 31.63, "Hôpital Général de Marrakech"), ("Tangier", -5.80, 35.76, "Hôpital Général de Tanger"),
                ("Dakhla", -15.96, 23.68, "Hôpital Général de Dakhla")],
@@ -209,7 +209,7 @@ def main(path):
     # World backdrop for the multi-country map: every country of the picker as its own entry (so it can be highlighted),
     # the rest of the world as a single "other" entry. Heavily simplified: it is only seen at continent scale.
     world = {"other": []}
-    own_of = {a: code for code, c in C.items() if code != "eu" for a in [c["admin"]]}
+    own_of = {a: code for code, c in C.items() if code != "eu" for a in (c["admin"] if isinstance(c["admin"], list) else [c["admin"]])}
     for admin, shape in by_admin.items():
         key = own_of.get(admin)
         for r in rings_of(shape):

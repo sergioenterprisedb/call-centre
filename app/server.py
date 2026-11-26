@@ -72,7 +72,7 @@ _C = {
            [("London", -0.13, 51.51), ("Manchester", -2.24, 53.48), ("Edinburgh", -3.19, 55.95), ("Birmingham", -1.90, 52.49), ("Cardiff", -3.18, 51.48)],
            "Olivia Oliver Amelia George Isla Harry Ava Jack Emily Noah Grace Charlie",
            "Taylor Davies Evans Thomas Roberts Walker Wright Robinson Thompson Hughes Edwards Green"),
-    "ma": ("Morocco", "🇲🇦", (-17.5, 21.0, -0.5, 36.2), "+212 6", "CIN",
+    "ma": ("Morocco", "🇲🇦", (-17.5, 20.5, -0.5, 36.2), "+212 6", "CIN",
            [("Casablanca", -7.59, 33.57), ("Rabat", -6.84, 34.02), ("Marrakech", -8.00, 31.63), ("Tangier", -5.80, 35.76), ("Dakhla", -15.96, 23.68)],
            "Yasmine Youssef Salma Amine Imane Karim Nadia Omar Hajar Bilal Sara Rachid",
            "El-Idrissi Benali Haddad Mansouri Bennani Alaoui Tazi Chraibi Fassi Lahlou Berrada Saidi"),
