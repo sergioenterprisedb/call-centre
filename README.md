@@ -2,7 +2,7 @@
 
 A demo for a bank that manages transfers, supplier payments, payroll, collections and direct debits, and answers customer
 issues about them over the phone and by chat. The country is chosen when the app opens, so the same demo is tailored to a client in
-Spain, Portugal, France, Italy, Germany, the United Kingdom, Morocco, the Netherlands, Mexico, Brazil, Israel, the United Arab
+Spain, Portugal, France, Italy, Germany, Switzerland, the United Kingdom, Morocco, the Netherlands, Mexico, Brazil, Israel, the United Arab
 Emirates, Saudi Arabia, Egypt, India, Malaysia or Australia, to the European Union as a whole, or to a multi-country network (3 to 5
 countries, one site in each). Three PGD nodes, one per bank site of that country, replicate each other in both directions and every
 node is encrypted with Transparent Data Encryption (TDE) on EDB Postgres Extended. A small payments app reads and updates the data
